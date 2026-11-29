@@ -1,5 +1,5 @@
 import logging
-from _sha2 import sha256
+from hashlib import sha256
 
 from core.exceptions import StorageError, StateFieldError
 from core.graphs.ingestion.state import IngestionState

@@ -1,4 +1,5 @@
 from typing import Required, TypedDict
+from uuid import UUID
 
 from langchain_core.documents import Document
 
@@ -6,7 +7,7 @@ from langchain_core.documents import Document
 class IngestionState(TypedDict, total=False):
     """导入流程图状态"""
 
-    task_id: str
+    task_id: UUID
 
     document_id: str
 

@@ -28,8 +28,14 @@ psycopg[binary]
 # 基础
 python-dotenv
 
+# HTTP API
+fastapi
+uvicorn
+python-multipart
+
 # Mac 环境
 mlx-vlm>=0.7.0,<0.8.0
 
 # 测试
 pytest
+httpx

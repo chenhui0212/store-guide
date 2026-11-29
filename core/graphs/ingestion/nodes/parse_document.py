@@ -21,8 +21,8 @@ def parse_document(state: IngestionState) -> Dict:
             message="文件不存在",
         )
 
-    # Markdown 文件则直接读取，否则解析
-    if path.suffix.lower() == ".md":
+    extension = path.suffix.lower()
+    if extension == ".md":
         logger.info("直接读取 Markdown: %s", path.name)
         try:
             content = path.read_text(encoding="utf-8")
@@ -36,7 +36,7 @@ def parse_document(state: IngestionState) -> Dict:
             logger.info("解析文件: %s", path.name)
             result = parse(
                 path,
-                tier="advanced",
+                tier="flash" if extension == ".docx" else "advanced",
                 image_analysis=False,
             )
             content = result.markdown()

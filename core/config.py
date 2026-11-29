@@ -95,13 +95,17 @@ POSTGRES_URI = os.getenv("POSTGRES_URI", "postgresql://postgres:postgres@localho
 # 文本处理参数
 SUPPORTED_EXTENSIONS = frozenset(
     f".{item.lower().lstrip('.')}"
-    for item in _csv("SUPPORTED_EXTENSIONS", ".pdf,.docx")
+    for item in _csv("SUPPORTED_EXTENSIONS", ".pdf,.docx,.md")
 )
 MAX_FILE_SIZE = _size("MAX_FILE_SIZE", "10MB")
 
 # Markdown 切分参数（按字符计数）
 CHUNK_SIZE = _int("CHUNK_SIZE", 1000)
 CHUNK_OVERLAP = _int("CHUNK_OVERLAP", 0)
+
+# 导入任务并发和排队上限
+MAX_WORKERS = _int("MAX_WORKERS", 5)
+MAX_WAITING_TASKS = _int("MAX_WAITING_TASKS", 10)
 
 # 产品名识别输入范围
 ITEM_NAME_MAX_CHUNKS = _int("ITEM_NAME_MAX_CHUNKS", 5)

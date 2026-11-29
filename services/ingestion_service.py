@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore
+from typing import BinaryIO
+from uuid import UUID, uuid4
+
+from langgraph.graph.state import CompiledStateGraph
+
+import core.config as config
+from core.callbacks.node_logging import NodeLoggingCallback
+from core.callbacks.node_progress import NodeProgressCallback
+from core.exceptions import AppError, ServiceError
+from core.graphs.ingestion.graph import build_ingestion_graph
+from core.ingestion_task import IngestionTask
+from infrastructure.storage.ingestion_task_store import task_store
+from schema.ingestion import CompletedIngestionNode, IngestionTaskStatus
+
+logger = logging.getLogger(__name__)
+UPLOAD_CHUNK_SIZE = 1024 * 1024
+
+
+class IngestionService:
+    def __init__(self) -> None:
+        self._waiting_slots = BoundedSemaphore(config.MAX_WAITING_TASKS)
+        self._executor = ThreadPoolExecutor(max_workers=config.MAX_WORKERS, thread_name_prefix="ingestion")
+        self._graph: CompiledStateGraph = build_ingestion_graph()
+
+    def submit(self, file: BinaryIO, filename: str) -> UUID:
+        filename = Path(filename.replace("\\", "/")).name
+        if not filename or any(ord(char) < 32 or ord(char) == 127 for char in filename):
+            raise ServiceError("invalid_filename", "文件名无效")
+        if len(filename.encode("utf-8")) > 255:
+            raise ServiceError("invalid_filename", "文件名过长")
+        if Path(filename).suffix.lower() not in config.SUPPORTED_EXTENSIONS:
+            raise ServiceError("unsupported_file_type", "暂不支持该文件格式")
+
+        if not self._waiting_slots.acquire(blocking=False):
+            raise ServiceError("ingestion_queue_full", "导入任务队列已满，请稍后重试")
+
+        task_id = uuid4()
+        directory = None
+        try:
+            directory = TemporaryDirectory(prefix="store-guide-ingestion-")
+            path = Path(directory.name) / filename
+            self._save_file(file, path)
+            task_store.save(IngestionTask(task_id=task_id))
+            try:
+                self._executor.submit(self._run, task_id, path, directory)
+            except Exception:
+                task_store.delete(task_id)
+                raise
+        except Exception:
+            self._waiting_slots.release()
+            if directory is not None:
+                directory.cleanup()
+            raise
+
+        return task_id
+
+    def get(self, task_id: UUID) -> IngestionTaskStatus:
+        task = task_store.get(task_id)
+        if task is None:
+            raise ServiceError("task_not_found", "导入任务不存在")
+
+        response = IngestionTaskStatus(
+            task_id=task_id,
+            status=task.status,
+            stage=task.stage,
+            completed_nodes=[
+                CompletedIngestionNode(name=name, duration_seconds=duration)
+                for name, duration in task.completed_nodes
+            ],
+            total_execution_seconds=sum(duration for _, duration in task.completed_nodes),
+        )
+        if task.failure is not None:
+            response.code, response.message = task.failure
+        return response
+
+    def close(self) -> None:
+        self._executor.shutdown(wait=True)
+
+    @staticmethod
+    def _save_file(file: BinaryIO, path: Path) -> None:
+        size = 0
+        with path.open("xb") as output:
+            while chunk := file.read(UPLOAD_CHUNK_SIZE):
+                size += len(chunk)
+                if size > config.MAX_FILE_SIZE:
+                    raise ServiceError("file_too_large", "文件超过大小限制")
+                output.write(chunk)
+        if not size:
+            raise ServiceError("empty_file", "文件不能为空")
+
+    def _run(self, task_id: UUID, path: Path, directory: TemporaryDirectory[str]) -> None:
+        self._waiting_slots.release()
+        task_store.update(task_id, status="running")
+        try:
+            with directory:
+                self._graph.invoke(
+                    {"file_path": str(path), "task_id": task_id},
+                    config={"callbacks": [NodeLoggingCallback(), NodeProgressCallback()]},
+                )
+        except Exception as e:
+            logger.exception("导入任务失败: task_id=%s", task_id)
+            failure = {"status": "failed", "failure": ("ingestion_failed", "文档导入失败")}
+            if isinstance(e, AppError):
+                failure["stage"] = e.node_name
+            task_store.update(task_id, **failure)
+        else:
+            task_store.update(task_id, status="succeeded", stage=None)

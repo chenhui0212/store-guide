@@ -80,3 +80,16 @@ class Neo4jError(StorageError):
 
 class MinioError(StorageError):
     """MinIO 读写错误"""
+
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# 业务异常
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+class ServiceError(Exception):
+    """业务异常"""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
