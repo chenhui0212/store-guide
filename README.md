@@ -1,26 +1,93 @@
-# store-guide
-AI Product Knowledge Hub for Retail
+# Store Guide
 
-## 启动导入 API
+**面向零售场景的商品知识库**
 
-安装 `requirement.txt` 中的依赖，并按 `.env.sample` 配置模型、MinIO 和 Milvus。支持 PDF（`.pdf`）、Word（`.docx`）和 UTF-8 Markdown（`.md`）。
+使用 LangGraph 将商品手册和店铺指南处理成可检索的文档向量。上传页支持批量选择或拖放文件，每个导入任务都有独立的流程图，展示当前节点和已完成节点的耗时。
 
-```sh
-python -m uvicorn api.main:app
-```
+[快速开始](#快速开始) · [导入流程](#导入流程) · [API 接口](#api-接口)
 
-上传和查询均返回 HTTP `200`，响应顶层包含 `code` 和 `message`。前端用 `code == "success"` 判断成功。上传成功时还会返回 `task_id`。
+## 快速开始
 
-```sh
-curl -i -F "file=@guide.pdf" http://127.0.0.1:8000/api/v1/ingestion/tasks
-```
+**1. 安装依赖**
 
-将上传响应里的 `task_id` 设为 `TASK_ID` 后查询状态。
+在项目根目录执行以下命令。
 
 ```sh
-curl "http://127.0.0.1:8000/api/v1/ingestion/tasks/${TASK_ID}"
+python -m pip install -r requirement.txt
 ```
 
-任务经历 `queued`、`running`，最后进入 `succeeded` 或 `failed`。查询响应提供 `stage` 和 `completed_nodes`。每个已完成节点包含 `name` 和 `duration_seconds`。用 `completed_nodes` 的长度获取已完成节点数。`total_execution_seconds` 是已完成节点耗时的累计值，单位为秒。导入失败时，`code` 和 `message` 提供失败原因，响应仍包含任务状态和进度。
+**2. 配置环境**
 
-请求本身发生异常时，响应只包含 `code` 和 `message`。
+首次启动时，将 [`.env.sample`](.env.sample) 复制为 `.env`，填写模型密钥、嵌入模型路径和存储连接信息。
+
+| 用途 | 配置项 |
+| --- | --- |
+| 产品名识别与图片摘要 | `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY` |
+| 文档向量化 | `EMBEDDING_MODEL`，可指定本地 BGE-M3 模型路径 |
+| 图片存储 | `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` |
+| 向量存储 | `MILVUS_URI`、`MILVUS_DATABASE` |
+
+本地开发可用仓库里的 [Docker Compose 配置](docker-compose.yml) 启动 Milvus 及其依赖 MinIO、etcd。
+
+```sh
+docker compose up -d standalone
+```
+
+**3. 启动服务**
+
+```sh
+python -m uvicorn main:app
+```
+
+启动后打开[文档上传页](http://127.0.0.1:8000/upload.html)，或在 [Swagger UI](http://127.0.0.1:8000/docs) 调试接口。
+
+## 导入流程
+
+| 文档格式 | 解析方式 |
+| --- | --- |
+| PDF（`.pdf`） | MinerU Advanced |
+| Word（`.docx`） | MinerU Flash |
+| Markdown（`.md`） | 直接读取 UTF-8 文本 |
+
+```mermaid
+flowchart LR
+    parse["校验文件<br/>解析文档"] --> images["生成图片摘要<br/>上传图片"]
+    images --> chunks["切分文档<br/>识别产品名称"]
+    chunks --> vectors["生成向量<br/>写入 Milvus"]
+```
+
+图片保存在 MinIO，商品名称与文档块的向量写入 Milvus。任务状态和进度保存在服务进程内存中，重启后清空。单文件大小、并发数和等待队列上限分别由 `MAX_FILE_SIZE`、`MAX_WORKERS` 和 `MAX_WAITING_TASKS` 控制。
+
+## API 接口
+
+接口前缀为 `/api/v1/ingestion`。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| `POST` | `/tasks` | 上传一个文件，成功后返回 `task_id` |
+| `GET` | `/tasks/{task_id}` | 查询任务状态和节点耗时 |
+| `GET` | `/graph` | 获取导入节点、中文标签和连线 |
+
+上传时使用 `multipart/form-data` 的 `file` 字段。将 `guide.pdf` 替换为本地文件路径，再用上传响应中的 `task_id` 查询进度。
+
+```sh
+API_URL=http://127.0.0.1:8000/api/v1/ingestion
+curl -sS -F 'file=@guide.pdf' "$API_URL/tasks"
+
+TASK_ID='替换为上传响应中的 task_id'
+curl -sS "$API_URL/tasks/$TASK_ID"
+```
+
+应用响应统一返回 HTTP `200`，并在顶层提供 `code` 和 `message`。`code` 为 `success` 时表示操作成功。请求处理失败时，响应仅包含 `code` 和 `message`。已受理的导入任务执行失败时，查询响应仍会提供当时的状态和进度。
+
+| 查询字段 | 含义 |
+| --- | --- |
+| `status` | `queued`（排队）、`running`（执行中）、`succeeded`（成功）、`failed`（失败） |
+| `stage` | 当前执行或失败的节点 ID |
+| `completed_nodes` | 已完成节点列表，每项包含 `name` 和 `duration_seconds`，列表长度即完成节点数 |
+| `total_execution_seconds` | 已完成节点耗时之和，单位为秒 |
+
+## 相关文档
+
+- [MinerU 安装与使用](docs/MinerU安装使用.md)
+- [Hugging Face 模型下载](docs/Hugging%20Face模型下载.md)

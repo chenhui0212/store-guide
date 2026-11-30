@@ -8,6 +8,7 @@ from threading import BoundedSemaphore
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
+from langgraph.graph import END, START
 from langgraph.graph.state import CompiledStateGraph
 
 import core.config as config
@@ -17,7 +18,7 @@ from core.exceptions import AppError, ServiceError
 from core.graphs.ingestion.graph import build_ingestion_graph
 from core.ingestion_task import IngestionTask
 from infrastructure.storage.ingestion_task_store import task_store
-from schema.ingestion import CompletedIngestionNode, IngestionTaskStatus
+from schema.ingestion import CompletedIngestionNode, IngestionGraph, IngestionTaskStatus
 
 logger = logging.getLogger(__name__)
 UPLOAD_CHUNK_SIZE = 1024 * 1024
@@ -82,6 +83,18 @@ class IngestionService:
 
     def close(self) -> None:
         self._executor.shutdown(wait=True)
+
+    def get_graph(self) -> IngestionGraph:
+        graph = self._graph.get_graph().to_json()
+        nodes = [node for node in graph["nodes"] if node["id"] not in (START, END)]
+        node_ids = {node["id"] for node in nodes}
+        edges = [
+            edge for edge in graph["edges"]
+            if edge["source"] in node_ids and edge["target"] in node_ids
+        ]
+        for node in nodes:
+            node["label"] = node.get("metadata", {}).get("label", node["id"])
+        return IngestionGraph.model_validate({"nodes": nodes, "edges": edges})
 
     @staticmethod
     def _save_file(file: BinaryIO, path: Path) -> None:

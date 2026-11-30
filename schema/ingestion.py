@@ -23,3 +23,18 @@ class IngestionTaskStatus(ApiResponse):
     stage: str | None = None
     completed_nodes: list[CompletedIngestionNode] = Field(default_factory=list)
     total_execution_seconds: float = 0.0
+
+
+class IngestionGraphNode(BaseModel):
+    id: str
+    label: str
+
+
+class IngestionGraphEdge(BaseModel):
+    source: str
+    target: str
+
+
+class IngestionGraph(ApiResponse):
+    nodes: list[IngestionGraphNode]
+    edges: list[IngestionGraphEdge]

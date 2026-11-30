@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文档导入 · Store Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #183245;
+      background: #f0f5f7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(24px, 4vw, 54px) clamp(16px, 5vw, 64px) 56px;
+      line-height: 1.55;
+    }
+
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    .upload-panel, .task-card {
+      border: 1px solid #dce6ea;
+      background: #fff;
+    }
+
+    .upload-panel {
+      padding: clamp(16px, 3.5vw, 36px);
+      border-radius: 20px;
+      box-shadow: 0 8px 26px #193d4f08;
+    }
+
+    [hidden] { display: none !important; }
+    h1, h2 { margin: 0; }
+    p { margin: 8px 0 0; }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: clamp(22px, 3.5vw, 36px);
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      flex: 0 0 52px;
+      height: 52px;
+      border-radius: 15px;
+      background: #175b73;
+      color: #fff;
+    }
+
+    .brand-mark::before, .brand-mark::after { content: ''; grid-area: 1 / 1; }
+    .brand-mark::before { width: 17px; height: 23px; border: 2px solid; border-radius: 4px; }
+    .brand-mark::after { width: 10px; height: 2px; margin-top: 9px; background: currentColor; }
+    .page-header h1 { font-size: clamp(1.4rem, 3vw, 1.8rem); line-height: 1.25; }
+    .page-header p { margin-top: 4px; color: #526974; }
+    .section-heading { margin: 0; font-size: 1.1rem; }
+    #upload-form { position: relative; margin-top: 14px; }
+
+    .file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+
+    .drop-zone {
+      display: flex;
+      min-height: clamp(196px, 26vw, 282px);
+      padding: 24px 16px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed #7ea9bd;
+      border-radius: 15px;
+      background: #ecf5f9;
+      color: #184c63;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .drop-zone:hover, .drop-zone[data-dragging] { border-color: #26738e; background: #e1f0f6; }
+    .file-input:focus-visible + .drop-zone { outline: 2px solid #26738e; outline-offset: 3px; }
+    .file-input:disabled + .drop-zone { opacity: .7; cursor: default; }
+
+    .drop-icon {
+      display: grid;
+      width: 52px;
+      height: 52px;
+      margin-bottom: 13px;
+      place-items: center;
+      border: 1px solid #d4e6ee;
+      border-radius: 15px;
+      background: #fff;
+      color: #206784;
+      font-size: 1.8rem;
+      line-height: 1;
+    }
+
+    .drop-zone strong { font-size: 1.08rem; }
+    #file-help { margin-top: 6px; color: #506c7a; font-size: .875rem; }
+
+    .upload-selection {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    #selected-files {
+      min-width: 0;
+      max-height: 96px;
+      margin: 0;
+      padding-left: 18px;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      color: #435d6a;
+      font-size: .875rem;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #175b73;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: #114b61; }
+    button:disabled { opacity: 0.65; cursor: default; }
+    :focus-visible { outline: 2px solid #26738e; outline-offset: 3px; }
+    #upload-button { flex-shrink: 0; }
+
+    #upload-message { color: #486065; white-space: pre-line; overflow-wrap: anywhere; }
+    #upload-message:empty { display: none; }
+    #upload-message[data-error="true"] { color: #912d20; }
+
+    .workflow {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #e1eaee;
+    }
+
+    .flow-diagram { position: relative; margin-top: 16px; }
+
+    .flow-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #flow-message { color: #526974; font-size: .875rem; }
+
+    .flow-steps {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(var(--flow-columns, 1), minmax(0, 1fr));
+      grid-template-rows: repeat(var(--flow-rows, 1), minmax(28px, auto));
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-column: var(--step-column, 1);
+      grid-row: var(--step-row, 1);
+      grid-template-rows: 30px auto;
+      align-self: start;
+      justify-items: center;
+      gap: 8px;
+      padding: 3px 4px;
+      color: #516773;
+      font-size: .8rem;
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+
+    .flow-dot {
+      z-index: 1;
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border: 1px solid #d3e1e7;
+      border-radius: 50%;
+      background: #f2f6f8;
+      color: #718894;
+    }
+
+    .flow-dot::before { width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; content: ''; }
+    .flow-step[data-state="done"] { color: #196449; }
+    .flow-step[data-state="done"] .flow-dot { border-color: #a5ccbd; background: #e3f3ea; color: #196449; }
+    .flow-step[data-state="done"] .flow-dot::before {
+      width: 9px;
+      height: 5px;
+      border: solid currentColor;
+      border-width: 0 0 2px 2px;
+      border-radius: 0;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+
+    .flow-step[data-state="running"] { color: #175b73; font-weight: 650; }
+    .flow-step[data-state="running"] .flow-dot { border-color: #70a8bf; background: #dff0f7; color: #175b73; }
+    .flow-step[data-state="running"] .flow-dot::before { background: currentColor; }
+    .flow-step[data-state="failed"] { color: #942f24; }
+    .flow-step[data-state="failed"] .flow-dot { border-color: #e7b9ae; background: #fdf0ec; color: #942f24; }
+    .flow-step[data-state="failed"] .flow-dot::before { width: auto; height: auto; border: 0; content: '!'; font-weight: 700; }
+
+    .flow-label, .flow-duration { display: block; }
+    .flow-duration {
+      margin-top: 2px;
+      color: #526974;
+      font-size: .75rem;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #tasks-empty { margin: 32px 0 0; color: #526974; font-size: .9rem; text-align: center; }
+    #tasks { margin-top: 28px; }
+    #tasks-heading { margin: 0 0 14px; font-size: 1.25rem; letter-spacing: 0.01em; }
+    #task-list { display: grid; gap: 14px; }
+
+    .task-card {
+      --state-color: #425b57;
+      --state-surface: #edf3f1;
+      min-width: 0;
+      padding: clamp(16px, 4vw, 22px);
+      border-radius: 16px;
+      box-shadow: 0 4px 16px #183f3509;
+    }
+
+    .task-card[data-state="running"] {
+      --state-color: #235e83;
+      --state-surface: #e8f3fa;
+      border-color: #b8d2e3;
+    }
+
+    .task-card[data-state="succeeded"] {
+      --state-color: #176448;
+      --state-surface: #e3f3eb;
+    }
+
+    .task-card[data-state="failed"], .task-card[data-state="unavailable"] {
+      --state-color: #942f24;
+      --state-surface: #fdf0ec;
+    }
+
+    .task-card[data-state="retrying"] {
+      --state-color: #74531a;
+      --state-surface: #fbf2dc;
+    }
+
+    .task-header {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .task-file-icon {
+      display: grid;
+      place-items: center;
+      height: 40px;
+      border-radius: 12px;
+      background: #eef5f2;
+      color: #39695d;
+    }
+
+    .task-file-icon::before, .task-file-icon::after {
+      content: '';
+      grid-area: 1 / 1;
+    }
+
+    .task-file-icon::before {
+      width: 14px;
+      height: 18px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+    }
+
+    .task-file-icon::after {
+      width: 7px;
+      height: 1.5px;
+      margin-top: -4px;
+      background: currentColor;
+      box-shadow: 0 5px currentColor;
+    }
+
+    .task-name { margin: 0; font-size: 1.03rem; line-height: 1.4; overflow-wrap: anywhere; }
+
+    .task-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--state-surface);
+      color: var(--state-color);
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .task-status::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .task-message {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--state-surface);
+      color: var(--state-color);
+      font-size: 0.875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .task-workflow {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid #e5eeea;
+      border-radius: 10px;
+    }
+
+    .task-workflow .flow-diagram { margin-top: 0; }
+
+    @media (max-width: 700px) {
+      .flow-steps {
+        grid-template-columns: repeat(var(--flow-rows, 1), minmax(0, 1fr));
+        grid-template-rows: repeat(var(--flow-columns, 1), minmax(36px, auto));
+      }
+      .flow-step {
+        grid-column: var(--step-row, 1);
+        grid-row: var(--step-column, 1);
+        grid-template-columns: 30px minmax(0, 1fr);
+        grid-template-rows: auto;
+        align-items: center;
+        justify-items: start;
+        padding: 5px 0;
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .upload-selection { align-items: stretch; flex-direction: column; }
+      .task-header { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; }
+      .task-file-icon { height: 34px; border-radius: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Store Guide</h1>
+        <p>知识库文档导入</p>
+      </div>
+    </header>
+
+    <section class="upload-panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" class="section-heading">上传文件</h2>
+      <form id="upload-form" action="/api/v1/ingestion/tasks" method="post" enctype="multipart/form-data">
+        <input id="file" class="file-input" name="file" type="file" accept=".pdf,.docx,.md" aria-describedby="file-help" multiple required>
+        <label id="drop-zone" class="drop-zone" for="file">
+          <span class="drop-icon" aria-hidden="true">↑</span>
+          <strong>点击选择文件，或拖到这里</strong>
+          <span id="file-help">PDF、Word（.docx）、Markdown（.md）均可多选</span>
+        </label>
+        <div id="upload-selection" class="upload-selection" hidden>
+          <ul id="selected-files" aria-label="已选文件"></ul>
+          <button id="upload-button" type="submit">上传并导入</button>
+        </div>
+      </form>
+      <p id="upload-message" role="status"></p>
+
+      <section class="workflow" aria-labelledby="workflow-heading">
+        <h3 id="workflow-heading" class="section-heading">导入流程</h3>
+        <p id="flow-message" role="status">正在加载导入流程…</p>
+        <div id="reference-flow" class="flow-diagram">
+          <canvas class="flow-lines" aria-hidden="true"></canvas>
+          <ol class="flow-steps" aria-label="导入流程步骤">
+            <li class="flow-step" data-upload-step data-state="pending">
+              <span class="flow-dot" aria-hidden="true"></span>
+              <span class="flow-label">上传文件</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </section>
+
+    <p id="tasks-empty">上传文件后，可在此跟进导入任务。</p>
+    <section id="tasks" aria-labelledby="tasks-heading" hidden>
+      <h2 id="tasks-heading">导入任务</h2>
+      <div id="task-list"></div>
+    </section>
+  </main>
+
+  <template id="task-template">
+    <article class="task-card" data-state="queued">
+      <header class="task-header">
+        <span class="task-file-icon" aria-hidden="true"></span>
+        <h3 class="task-name"></h3>
+        <span class="task-status" role="status">排队中</span>
+      </header>
+      <div class="task-workflow" hidden>
+        <div class="flow-diagram">
+          <canvas class="flow-lines" aria-hidden="true"></canvas>
+          <ol class="flow-steps" aria-label="当前任务的导入步骤"></ol>
+        </div>
+      </div>
+      <p class="task-message" role="status" hidden></p>
+    </article>
+  </template>
+
+  <script>
+    const form = document.querySelector('#upload-form');
+    const fileInput = document.querySelector('#file');
+    const dropZone = document.querySelector('#drop-zone');
+    const uploadSelection = document.querySelector('#upload-selection');
+    const selectedFiles = document.querySelector('#selected-files');
+    const button = document.querySelector('#upload-button');
+    const uploadMessage = document.querySelector('#upload-message');
+    const tasksEmpty = document.querySelector('#tasks-empty');
+    const tasks = document.querySelector('#tasks');
+    const taskList = document.querySelector('#task-list');
+    const taskTemplate = document.querySelector('#task-template');
+    const referenceFlow = document.querySelector('#reference-flow');
+    const flowMessage = document.querySelector('#flow-message');
+    const taskSnapshots = new WeakMap();
+    const flowViews = new WeakMap();
+    const nodeLabels = new Map();
+    const verticalFlow = window.matchMedia('(max-width: 700px)');
+    let flowDefinition;
+
+    const statusLabels = {
+      queued: '排队中',
+      running: '导入中',
+      succeeded: '已完成',
+      failed: '导入失败',
+      retrying: '正在重试',
+      unavailable: '查询失败',
+    };
+
+    const flowStates = { pending: '等待处理', running: '进行中', done: '已完成', failed: '失败' };
+
+    function groupFlowNodes(edges) {
+      const pending = new Set(edges.flatMap(edge => [edge.source, edge.target]));
+      const columns = [];
+      while (pending.size) {
+        const ready = [...pending].filter(id => !edges.some(edge => edge.target === id && pending.has(edge.source)));
+        if (ready.length === 0) {
+          columns.push([...pending]);
+          break;
+        }
+        for (const id of ready) pending.delete(id);
+        columns.push(ready);
+      }
+      return columns;
+    }
+
+    function drawFlowEdges(diagram) {
+      const { edges, markers } = flowViews.get(diagram);
+      const bounds = diagram.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+
+      const canvas = diagram.querySelector('.flow-lines');
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = Math.round(bounds.width * scale);
+      canvas.height = Math.round(bounds.height * scale);
+      const context = canvas.getContext('2d');
+      context.scale(scale, scale);
+      context.strokeStyle = '#aabfc9';
+      context.lineWidth = 1.5;
+      const points = new Map([...markers].map(([id, marker]) => {
+        const rect = marker.getBoundingClientRect();
+        return [id, {x: rect.left - bounds.left + rect.width / 2, y: rect.top - bounds.top + rect.height / 2}];
+      }));
+
+      for (const { source, target } of edges) {
+        const from = points.get(source);
+        const to = points.get(target);
+        const dx = verticalFlow.matches ? 0 : (to.x - from.x) / 2;
+        const dy = verticalFlow.matches ? (to.y - from.y) / 2 : 0;
+        context.beginPath();
+        context.moveTo(from.x, from.y);
+        context.bezierCurveTo(from.x + dx, from.y + dy, to.x - dx, to.y - dy, to.x, to.y);
+        context.stroke();
+      }
+    }
+
+    const flowResizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) drawFlowEdges(entry.target);
+    });
+
+    function mountFlow(diagram) {
+      const upload = diagram.querySelector('[data-upload-step]');
+      const uploadKey = Symbol();
+      const { columns: businessColumns, edges: businessEdges } = flowDefinition;
+      const columns = upload ? [[uploadKey], ...businessColumns] : businessColumns;
+      const edges = upload
+        ? [...businessEdges, ...(businessColumns[0] ?? []).map(target => ({source: uploadKey, target}))]
+        : businessEdges;
+      const lanes = Math.max(1, ...columns.map(column => column.length));
+      diagram.style.setProperty('--flow-columns', Math.max(1, columns.length));
+      diagram.style.setProperty('--flow-rows', lanes * 2 - 1);
+
+      const markers = new Map();
+      const steps = columns.flatMap((column, index) => column.map((id, lane) => {
+        let step = upload;
+        if (id !== uploadKey) {
+          step = document.createElement('li');
+          step.className = 'flow-step';
+          step.dataset.node = id;
+          const dot = document.createElement('span');
+          dot.className = 'flow-dot';
+          dot.setAttribute('aria-hidden', 'true');
+          const caption = document.createElement('span');
+          const label = document.createElement('span');
+          label.className = 'flow-label';
+          label.textContent = nodeLabels.get(id) ?? id;
+          const duration = document.createElement('span');
+          duration.className = 'flow-duration';
+          duration.hidden = true;
+          caption.append(label, duration);
+          step.append(dot, caption);
+        }
+        step.style.setProperty('--step-column', index + 1);
+        step.style.setProperty('--step-row', lanes - column.length + lane * 2 + 1);
+        markers.set(id, step.firstElementChild);
+        return step;
+      }));
+      diagram.querySelector('.flow-steps').replaceChildren(...steps);
+      flowViews.set(diagram, {edges, markers});
+      flowResizeObserver.observe(diagram);
+    }
+
+    function renderFlow(diagram, task) {
+      const completed = new Map();
+      for (const node of task?.completed_nodes ?? []) {
+        completed.set(node.name, (completed.get(node.name) ?? 0) + node.duration_seconds);
+      }
+      for (const step of diagram.querySelector('.flow-steps').children) {
+        const id = step.dataset.node;
+        let state = 'pending';
+        if (completed.has(id)) {
+          state = 'done';
+        } else if (id && task?.stage === id) {
+          state = task.status === 'failed' ? 'failed' : 'running';
+        }
+        const duration = step.querySelector('.flow-duration');
+        const elapsed = completed.get(id);
+        const time = elapsed === undefined ? '' : `${elapsed.toFixed(2)} 秒`;
+        if (duration) {
+          duration.hidden = !time;
+          duration.textContent = time;
+        }
+        step.dataset.state = state;
+        step.setAttribute('aria-current', state === 'running' ? 'step' : 'false');
+        const label = step.querySelector('.flow-label').textContent;
+        step.setAttribute('aria-label', [label, flowStates[state], time].filter(Boolean).join('，'));
+      }
+    }
+
+    function mountTaskFlow(card) {
+      if (!flowDefinition?.columns.length) return;
+      const workflow = card.querySelector('.task-workflow');
+      const diagram = workflow.querySelector('.flow-diagram');
+      workflow.hidden = false;
+      mountFlow(diagram);
+      renderFlow(diagram, taskSnapshots.get(card));
+    }
+
+    async function loadFlow() {
+      try {
+        const response = await fetch('/api/v1/ingestion/graph');
+        const graph = await response.json();
+        if (!response.ok || graph.code !== 'success') throw new Error('Graph request failed');
+        for (const node of graph.nodes) nodeLabels.set(node.id, node.label);
+        flowDefinition = {columns: groupFlowNodes(graph.edges), edges: graph.edges};
+        mountFlow(referenceFlow);
+        renderFlow(referenceFlow);
+        for (const card of taskList.children) mountTaskFlow(card);
+        flowMessage.hidden = true;
+      } catch {
+        flowMessage.textContent = '暂时无法加载导入流程。';
+      }
+    }
+
+    function renderSelection() {
+      const files = Array.from(fileInput.files);
+      selectedFiles.replaceChildren(...files.map(file => {
+        const item = document.createElement('li');
+        item.textContent = file.name;
+        return item;
+      }));
+      uploadSelection.hidden = files.length === 0;
+    }
+
+    function showUploadMessage(message, error = false) {
+      uploadMessage.dataset.error = String(error);
+      uploadMessage.textContent = message;
+    }
+
+    function showTaskStatus(card, state, message = '') {
+      if (card.dataset.state !== state) {
+        card.dataset.state = state;
+        card.querySelector('.task-status').textContent = statusLabels[state];
+      }
+      const detail = card.querySelector('.task-message');
+      detail.hidden = !message;
+      if (detail.textContent !== message) {
+        detail.textContent = message;
+      }
+    }
+
+    function renderTask(card, task) {
+      showTaskStatus(card, task.status, task.status === 'failed' ? task.message : '');
+      taskSnapshots.set(card, task);
+      renderFlow(card.querySelector('.flow-diagram'), task);
+    }
+
+    async function trackTask(card, url) {
+      while (true) {
+        let delay = 1000;
+        try {
+          const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+          const task = await response.json();
+          if (task.code === 'task_not_found') {
+            showTaskStatus(card, 'unavailable', task.message || '无法查询导入状态。');
+            return;
+          }
+          if (!response.ok || (task.code !== 'success' && task.status !== 'failed')) {
+            throw new Error('Status request failed');
+          }
+
+          renderTask(card, task);
+          if (task.status === 'succeeded' || task.status === 'failed') {
+            return;
+          }
+        } catch {
+          showTaskStatus(card, 'retrying', '暂时无法查询状态，将自动重试。');
+          delay = 3000;
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+
+    async function uploadFile(file) {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      let task;
+      try {
+        const response = await fetch(form.action, { method: 'POST', body: formData });
+        task = await response.json();
+        if (!response.ok || task.code !== 'success' || !task.task_id) {
+          return task.message || '上传失败。';
+        }
+      } catch {
+        return '上传失败，请重试。';
+      }
+
+      const url = `${form.action}/${encodeURIComponent(task.task_id)}`;
+      const card = taskTemplate.content.firstElementChild.cloneNode(true);
+      card.querySelector('.task-name').textContent = file.name;
+      taskList.prepend(card);
+      tasksEmpty.hidden = true;
+      tasks.hidden = false;
+      taskSnapshots.set(card, task);
+      mountTaskFlow(card);
+      void trackTask(card, url);
+    }
+
+    fileInput.addEventListener('change', renderSelection);
+
+    dropZone.addEventListener('dragover', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = button.disabled ? 'none' : 'copy';
+      if (!button.disabled) dropZone.dataset.dragging = '';
+    });
+
+    dropZone.addEventListener('dragleave', event => {
+      if (!dropZone.contains(event.relatedTarget)) delete dropZone.dataset.dragging;
+    });
+
+    dropZone.addEventListener('drop', event => {
+      event.preventDefault();
+      delete dropZone.dataset.dragging;
+      if (button.disabled || event.dataTransfer.files.length === 0) return;
+      fileInput.files = event.dataTransfer.files;
+      renderSelection();
+    });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const files = Array.from(fileInput.files);
+      if (files.length === 0 || button.disabled) {
+        return;
+      }
+
+      button.disabled = true;
+      fileInput.disabled = true;
+      const failures = [];
+      try {
+        for (const [index, file] of files.entries()) {
+          showUploadMessage(`正在上传 ${index + 1}/${files.length} · ${file.name}`);
+          const error = await uploadFile(file);
+          if (error) {
+            failures.push(`${file.name} · ${error}`);
+          }
+        }
+
+        const accepted = files.length - failures.length;
+        if (accepted > 0) {
+          form.reset();
+          renderSelection();
+        }
+        if (failures.length > 0) {
+          showUploadMessage([`已提交 ${accepted}/${files.length} 个文件`, ...failures].join('\n'), true);
+        } else {
+          showUploadMessage('');
+        }
+      } finally {
+        button.disabled = false;
+        fileInput.disabled = false;
+      }
+    });
+
+    void loadFlow();
+  </script>
+</body>
+</html>

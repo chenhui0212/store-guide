@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from api import ingestion
@@ -20,5 +21,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Store Guide", lifespan=lifespan)
+
 register_exception_handlers(app)
+
+# 添加路由
 app.include_router(ingestion.router)
+
+# 挂载静态资源
+app.mount("/", StaticFiles(directory="static", html=True), name="/")
