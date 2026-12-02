@@ -19,6 +19,11 @@ def _int(key: str, default: int) -> int:
     return int(os.getenv(key, str(default)))
 
 
+def _float(key: str, default: float) -> float:
+    """从环境读浮点数"""
+    return float(os.getenv(key, str(default)))
+
+
 def _bool(key: str, default: str) -> bool:
     """从环境读布尔值"""
     return os.getenv(key, default).strip().lower() in {"1", "true", "yes", "on"}
@@ -110,3 +115,10 @@ MAX_WAITING_TASKS = _int("MAX_WAITING_TASKS", 10)
 # 产品名识别输入范围
 ITEM_NAME_MAX_CHUNKS = _int("ITEM_NAME_MAX_CHUNKS", 5)
 ITEM_NAME_MAX_CONTEXT_CHARS = _int("ITEM_NAME_MAX_CONTEXT_CHARS", 3000)
+
+# 商品查询
+ITEM_SEARCH_LIMIT = _int("ITEM_SEARCH_LIMIT", 5)
+ITEM_OPTION_LIMIT = _int("ITEM_OPTION_LIMIT", 3)
+ITEM_OPTION_MIN_SCORE = _float("ITEM_OPTION_MIN_SCORE", 0.68)
+ITEM_CONFIRM_MIN_SCORE = _float("ITEM_CONFIRM_MIN_SCORE", 0.72)
+ITEM_CONFIRM_MIN_GAP = _float("ITEM_CONFIRM_MIN_GAP", 0.05)

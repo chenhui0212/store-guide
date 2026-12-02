@@ -6,7 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 
 from langchain_core.documents import Document
-from pymilvus import DataType, MilvusClient
+from pymilvus import AnnSearchRequest, DataType, MilvusClient, WeightedRanker
 
 import core.config as config
 from infrastructure.models.embedding import embed_func
@@ -129,6 +129,37 @@ class EmbeddingStoreClient:
             collection_name=self._chunk_collection,
             filter=f'document_id == "{document_id}" and chunk_index >= {len(rows)}',
         )
+
+    def search_item_names(
+            self,
+            dense_vector: list[float],
+            sparse_vector: dict[int, float],
+            weight: tuple[float, float],
+            limit: int,
+    ) -> list[tuple[str, float]]:
+        requests = [
+            AnnSearchRequest(
+                data=[dense_vector],
+                anns_field="dense_vector",
+                param={"metric_type": "COSINE"},
+                limit=limit,
+            ),
+            AnnSearchRequest(
+                data=[sparse_vector],
+                anns_field="sparse_vector",
+                param={"metric_type": "IP"},
+                limit=limit,
+            ),
+        ]
+
+        hits = self._client.hybrid_search(
+            collection_name=self._item_name_collection,
+            reqs=requests,
+            ranker=WeightedRanker(*weight),
+            limit=limit,
+            output_fields=["item_name"],
+        )[0]
+        return [(hit["entity"]["item_name"], hit["distance"]) for hit in hits]
 
 
 def _connect_to_database() -> MilvusClient:
