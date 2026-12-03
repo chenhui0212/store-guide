@@ -22,3 +22,5 @@ class QueryState(TypedDict, total=False):
     item_matches: list[ItemMatch]
 
     retrieved_chunks: list[Document]
+
+    hyde_chunks: list[Document]
