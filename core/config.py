@@ -69,6 +69,11 @@ EMBEDDING_BATCH_SIZE = _int("EMBEDDING_BATCH_SIZE", 8)
 EMBEDDING_DEVICE = os.getenv("EMBEDDING_DEVICE", "cpu")
 EMBEDDING_USE_FP16 = _bool("EMBEDDING_USE_FP16", "False")
 
+# Tavily
+TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "").strip()
+TAVILY_SEARCH_LIMIT = _int("TAVILY_SEARCH_LIMIT", 5)
+TAVILY_SEARCH_TIMEOUT = _float("TAVILY_SEARCH_TIMEOUT", 5.0)
+
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # 数据层连接
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

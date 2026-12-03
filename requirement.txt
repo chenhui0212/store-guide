@@ -4,6 +4,7 @@ langgraph
 langchain-deepseek
 langchain-milvus
 langchain-text-splitters
+langchain-tavily
 langgraph-checkpoint-postgres
 
 # 文档解析

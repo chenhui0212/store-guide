@@ -21,6 +21,10 @@ class QueryState(TypedDict, total=False):
 
     item_matches: list[ItemMatch]
 
+    # ===== 检索数据 =====
+
     retrieved_chunks: list[Document]
 
     hyde_chunks: list[Document]
+
+    web_chunks: list[Document]
