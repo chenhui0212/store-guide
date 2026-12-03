@@ -134,24 +134,11 @@ class EmbeddingStoreClient:
             self,
             dense_vector: list[float],
             sparse_vector: dict[int, float],
-            weight: tuple[float, float],
+            *,
+            weight: tuple[float, float] = (0.5, 0.5),
             limit: int,
-    ) -> list[tuple[str, float]]:
-        requests = [
-            AnnSearchRequest(
-                data=[dense_vector],
-                anns_field="dense_vector",
-                param={"metric_type": "COSINE"},
-                limit=limit,
-            ),
-            AnnSearchRequest(
-                data=[sparse_vector],
-                anns_field="sparse_vector",
-                param={"metric_type": "IP"},
-                limit=limit,
-            ),
-        ]
-
+    ) -> list[dict]:
+        requests = _build_hybrid_request(dense_vector, sparse_vector, limit)
         hits = self._client.hybrid_search(
             collection_name=self._item_name_collection,
             reqs=requests,
@@ -159,7 +146,42 @@ class EmbeddingStoreClient:
             limit=limit,
             output_fields=["item_name"],
         )[0]
-        return [(hit["entity"]["item_name"], hit["distance"]) for hit in hits]
+        return hits
+
+    def search_chunks(
+            self,
+            dense_vector: list[float],
+            sparse_vector: dict[int, float],
+            item_names: list[str],
+            *,
+            weight: tuple[float, float] = (0.5, 0.5),
+            limit: int,
+    ) -> list[Document]:
+        requests = _build_hybrid_request(
+            dense_vector, sparse_vector, limit,
+            expr="item_name in {item_names}",
+            expr_params={"item_names": item_names},
+        )
+        hits = self._client.hybrid_search(
+            collection_name=self._chunk_collection,
+            reqs=requests,
+            ranker=WeightedRanker(*weight),
+            limit=limit,
+            output_fields=["item_name", "section_path", "content"],
+        )[0]
+
+        return [
+            Document(
+                id=hit["chunk_id"],
+                page_content=hit["entity"]["content"],
+                metadata={
+                    "item_name": hit["entity"]["item_name"],
+                    "section_path": hit["entity"]["section_path"],
+                    "score": hit["distance"],
+                },
+            )
+            for hit in hits
+        ]
 
 
 def _connect_to_database() -> MilvusClient:
@@ -179,6 +201,34 @@ def _connect_to_database() -> MilvusClient:
         bootstrap_client.close()
 
     return MilvusClient(uri=config.MILVUS_URI, db_name=database_name)
+
+
+def _build_hybrid_request(
+        dense_vector: list[float],
+        sparse_vector: dict[int, float],
+        limit: int,
+        *,
+        expr: str = None,
+        expr_params: dict = None,
+) -> list[AnnSearchRequest]:
+    return [
+        AnnSearchRequest(
+            data=[dense_vector],
+            anns_field="dense_vector",
+            param={"metric_type": "COSINE"},
+            limit=limit,
+            expr=expr,
+            expr_params=expr_params,
+        ),
+        AnnSearchRequest(
+            data=[sparse_vector],
+            anns_field="sparse_vector",
+            param={"metric_type": "IP"},
+            limit=limit,
+            expr=expr,
+            expr_params=expr_params,
+        ),
+    ]
 
 
 @lru_cache(maxsize=1)

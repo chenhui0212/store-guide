@@ -8,7 +8,7 @@ import core.config as config
 from core.exceptions import EmbeddingError, LLMError, SearchError
 from core.graphs.query.state import ItemCandidate, ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
-from infrastructure.models.embedding import embed_func
+from infrastructure.models.embedding import encode_embedding_query
 from infrastructure.storage.milvus_embedding_store import get_embedding_store_client
 from prompts.query_prompts import ITEM_MENTIONS_SYSTEM_PROMPT, ITEM_MENTIONS_USER_PROMPT
 
@@ -34,11 +34,11 @@ def resolve_item_name(state: QueryState) -> dict[str, Any]:
             options = []
             if confirmed is None:
                 options = [item for item in items if item["score"] >= config.ITEM_OPTION_MIN_SCORE]
-            item_matches.append({
-                "mention": mention,
-                "confirmed": confirmed,
-                "options": options[:config.ITEM_OPTION_LIMIT],
-            })
+            item_matches.append(ItemMatch(
+                mention=mention,
+                confirmed=confirmed["item_name"] if confirmed else None,
+                options=[item["item_name"] for item in options[:config.ITEM_OPTION_LIMIT]],
+            ))
     except MilvusException as e:
         raise SearchError(f"查询商品名失败: {e}", node_name="resolve_item_name") from e
 
@@ -63,16 +63,13 @@ def _extract_item_mentions(question: str) -> list[str]:
 
 def _find_similar_items(mention: str) -> list[ItemCandidate]:
     try:
-        vectors = embed_func.encode_queries([mention])
-        dense_vector = vectors["dense"][0].tolist()
-        sparse_row = vectors["sparse"].tocsr()
-        sparse_vector = dict(zip(sparse_row.indices.tolist(), sparse_row.data.tolist(), strict=True))
+        dense_vector, sparse_vector = encode_embedding_query(mention)
     except Exception as e:
         raise EmbeddingError(f"查询商品名向量化失败: {e}", node_name="resolve_item_name") from e
 
     client = get_embedding_store_client()
-    hits = client.search_item_names(dense_vector, sparse_vector, weight=(0.5, 0.5), limit=config.ITEM_SEARCH_LIMIT)
-    return [{"item_name": name, "score": score} for name, score in hits]
+    hits = client.search_item_names(dense_vector, sparse_vector, limit=config.ITEM_SEARCH_LIMIT)
+    return [ItemCandidate(item_name=hit["entity"]["item_name"], score=hit["distance"]) for hit in hits]
 
 
 def _confirm_item(mention: str, items: list[ItemCandidate]) -> ItemCandidate | None:

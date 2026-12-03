@@ -1,5 +1,7 @@
 from typing import Required, TypedDict
 
+from langchain_core.documents import Document
+
 
 class ItemCandidate(TypedDict):
     item_name: str
@@ -8,12 +10,15 @@ class ItemCandidate(TypedDict):
 
 class ItemMatch(TypedDict):
     mention: str
-    confirmed: ItemCandidate | None
-    options: list[ItemCandidate]
+    confirmed: str | None
+    options: list[str]
 
 
 class QueryState(TypedDict, total=False):
     """查询图状态"""
 
     question: Required[str]
+
     item_matches: list[ItemMatch]
+
+    retrieved_chunks: list[Document]
