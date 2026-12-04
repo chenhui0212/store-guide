@@ -30,3 +30,5 @@ class QueryState(TypedDict, total=False):
     web_chunks: list[Document]
 
     rrf_chunks: list[Document]
+
+    reranked_chunks: list[Document]
