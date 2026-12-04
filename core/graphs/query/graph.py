@@ -5,6 +5,7 @@ from core.graphs.query.nodes.resolve_item_name import resolve_item_name
 from core.graphs.query.nodes.retrieve_chunks import retrieve_chunks
 from core.graphs.query.nodes.retrieve_hyde_chunks import retrieve_hyde_chunks
 from core.graphs.query.nodes.retrieve_web_chunks import retrieve_web_chunks
+from core.graphs.query.nodes.rrf_merge import rrf_merge
 from core.graphs.query.state import QueryState
 
 _RETRIEVAL_NODES = ("retrieve_chunks", "retrieve_hyde_chunks", "retrieve_web_chunks")
@@ -23,8 +24,10 @@ def build_query_graph() -> CompiledStateGraph:
     builder.add_node("retrieve_chunks", retrieve_chunks, metadata={"label": "混合向量检索"})
     builder.add_node("retrieve_hyde_chunks", retrieve_hyde_chunks, metadata={"label": "假设性文档检索"})
     builder.add_node("retrieve_web_chunks", retrieve_web_chunks, metadata={"label": "网络检索"})
+    builder.add_node("rrf_merge", rrf_merge, metadata={"label": "RRF 文档块融合"})
 
     builder.add_edge(START, "resolve_item_name")
     builder.add_conditional_edges("resolve_item_name", _route_retrieval, [*_RETRIEVAL_NODES, END])
-    builder.add_edge([*_RETRIEVAL_NODES], END)
+    builder.add_edge([*_RETRIEVAL_NODES], "rrf_merge")
+    builder.add_edge("rrf_merge", END)
     return builder.compile()

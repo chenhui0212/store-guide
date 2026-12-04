@@ -28,3 +28,5 @@ class QueryState(TypedDict, total=False):
     hyde_chunks: list[Document]
 
     web_chunks: list[Document]
+
+    rrf_chunks: list[Document]
