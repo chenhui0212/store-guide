@@ -26,11 +26,12 @@ python -m pip install -r requirement.txt
 | 文档向量化 | `EMBEDDING_MODEL`，可指定本地 BGE-M3 模型路径 |
 | 图片存储 | `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` |
 | 向量存储 | `MILVUS_URI`、`MILVUS_DATABASE` |
+| 历史会话 | `POSTGRES_URI`、`CHAT_HISTORY_TURNS`（默认 6 轮） |
 
-本地开发可用仓库里的 [Docker Compose 配置](docker-compose.yml) 启动 Milvus 及其依赖 MinIO、etcd。
+本地开发可用仓库里的 [Docker Compose 配置](docker-compose.yml) 启动 Milvus 及其依赖 MinIO、etcd，以及 PostgreSQL。
 
 ```sh
-docker compose up -d standalone
+docker compose up -d standalone postgres
 ```
 
 **3. 启动服务**
@@ -39,7 +40,7 @@ docker compose up -d standalone
 python -m uvicorn main:app
 ```
 
-启动后打开[文档上传页](http://127.0.0.1:8000/upload.html)，或在 [Swagger UI](http://127.0.0.1:8000/docs) 调试接口。
+启动后打开[文档上传页](http://127.0.0.1:8000/upload.html)或[商品问答页](http://127.0.0.1:8000/chat.html)。可在 [Swagger UI](http://127.0.0.1:8000/docs) 调试接口。
 
 ## 导入流程
 
@@ -86,6 +87,21 @@ curl -sS "$API_URL/tasks/$TASK_ID"
 | `stage` | 当前执行或失败的节点 ID |
 | `completed_nodes` | 已完成节点列表，每项包含 `name` 和 `duration_seconds`，列表长度即完成节点数 |
 | `total_execution_seconds` | 已完成节点耗时之和，单位为秒 |
+
+## 历史会话
+
+问答页支持新建会话、切换会话和分页查看消息。点击新建会话会打开空白对话页，发送首条问题时才由后端创建会话。首次调用会话接口时自动建表。PostgreSQL 保存每轮原始提问、Markdown 答案、`session_id`、`task_id` 及时间。商品识别读取最近 `CHAT_HISTORY_TURNS` 轮供模型理解追问，页面可以翻看更早的记录。
+
+会话按浏览器 Cookie 归属。同一浏览器可在刷新页面或重启服务后继续访问历史，跨浏览器或设备需要另接账号系统。通过接口调试时，同一客户端需保留返回的 Cookie。
+
+问答接口前缀为 `/api/v1/query`。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| `POST` | `/turns` | 提交首条问题并创建会话，响应中的 `turn.session_id` 用于追问，可携带 `task_id` 重试 |
+| `GET` | `/sessions` | 列出该浏览器的会话，支持 `limit` 和 `offset` |
+| `GET` | `/sessions/{session_id}/turns` | 读取问答记录，用 `next_before_id` 请求更早的记录 |
+| `POST` | `/sessions/{session_id}/turns` | 提交 `question` 并生成回答，可携带 `task_id` 重试同一请求 |
 
 ## 相关文档
 

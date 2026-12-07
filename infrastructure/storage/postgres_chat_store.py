@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import psycopg
 from psycopg.rows import class_row
@@ -56,13 +56,13 @@ class PostgresChatStore:
                 ON chat_turns (session_id, id DESC)
                 """)
 
-    def create_session(self, user_id: UUID) -> ChatSession:
-        with self._connect() as conn, conn.cursor(row_factory=class_row(ChatSession)) as cur:
-            return cur.execute("""
+    def ensure_session(self, user_id: UUID, session_id: UUID) -> None:
+        with self._connect() as conn:
+            conn.execute("""
                 INSERT INTO chat_sessions (session_id, user_id)
                 VALUES (%s, %s)
-                RETURNING session_id, user_id, title, created_at, updated_at
-                """, (uuid4(), user_id)).fetchone()
+                ON CONFLICT (session_id) DO NOTHING
+                """, (session_id, user_id))
 
     def list_sessions(self, user_id: UUID, *, limit: int, offset: int) -> list[ChatSession]:
         with self._connect() as conn, conn.cursor(row_factory=class_row(ChatSession)) as cur:

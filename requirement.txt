@@ -36,6 +36,7 @@ python-dotenv
 fastapi
 uvicorn
 python-multipart
+markdown-it-py
 
 # Mac 环境
 mlx-vlm>=0.7.0,<0.8.0

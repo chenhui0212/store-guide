@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>商品问答 · Store Guide</title>
+  <style>
+    :root {
+      font: 16px/1.55 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #183245;
+      background: #f0f5f7;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; padding: clamp(16px, 4vw, 48px); }
+    main { max-width: 1160px; margin: auto; }
+    h1, h2 { margin: 0; }
+    h1 { font-size: clamp(1.45rem, 3vw, 1.8rem); }
+    h2 { font-size: 1.05rem; }
+    a { color: #175b73; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .6; }
+    :focus-visible { outline: 2px solid #23849b; outline-offset: 3px; }
+
+    .page-header, .sidebar-header, .composer-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .page-header { margin-bottom: 22px; }
+    .chat-layout { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 3fr); gap: 16px; }
+    .sidebar, .conversation { background: white; border: 1px solid #dce6ea; border-radius: 16px; }
+    .sidebar { align-self: start; padding: 16px; }
+    .sidebar-header { flex-wrap: wrap; margin-bottom: 14px; }
+    .primary, .secondary {
+      padding: 7px 12px;
+      border: 1px solid #175b73;
+      border-radius: 8px;
+      color: white;
+      background: #175b73;
+    }
+    .secondary { color: #175b73; background: white; border-color: #b7cfd8; }
+    .primary:hover:not(:disabled) { background: #114b61; }
+    .secondary:hover:not(:disabled) { background: #f0f7fa; }
+    .sidebar ul { list-style: none; padding: 0; margin: 0 0 10px; max-height: 65vh; overflow-y: auto; }
+    .sidebar li + li { margin-top: 6px; }
+    .session {
+      display: block;
+      width: 100%;
+      text-align: left;
+      color: inherit;
+      background: #f8fafb;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .session:hover, .session[aria-current="true"] { border-color: #b7cfd8; background: #edf6fa; }
+    .session-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    time, .muted { color: #526974; font-size: .84rem; }
+
+    .conversation {
+      min-height: min(660px, calc(100dvh - 120px));
+      display: grid;
+      grid-template-rows: auto minmax(215px, 1fr) auto;
+      overflow: hidden;
+    }
+    .conversation h2 { padding: 16px 20px; border-bottom: 1px solid #e6eef1; overflow-wrap: anywhere; }
+    .transcript { overflow-y: auto; max-height: 59vh; padding: 16px 20px; }
+    #older { display: block; margin: 0 auto 16px; }
+    #empty-chat { margin: 0; }
+    .turn { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+    .bubble { padding: 10px 14px; border-radius: 12px; overflow-wrap: anywhere; }
+    .question { align-self: end; background: #e8f4fa; max-width: 90%; white-space: pre-wrap; }
+    .answer { align-self: start; background: #f4f7f8; max-width: 100%; }
+    .answer > :first-child { margin-top: 0; }
+    .answer > :last-child { margin-bottom: 0; }
+    .answer img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+    .answer pre, .answer table { display: block; max-width: 100%; overflow: auto; }
+    .answer table { border-collapse: collapse; }
+    .answer td, .answer th { border: 1px solid #dce6ea; padding: 6px 9px; }
+
+    form { display: grid; gap: 9px; border-top: 1px solid #e6eef1; padding: 14px 20px; }
+    textarea { width: 100%; min-height: 70px; resize: vertical; border: 1px solid #b7cfd8; border-radius: 8px; padding: 9px 10px; color: inherit; }
+    #status { margin: 0; }
+    #status[data-error] { color: #a12525; }
+    .composer-actions { justify-content: flex-end; }
+    .composer-actions p { flex: 1; }
+
+    @media (max-width: 680px) {
+      .chat-layout { grid-template-columns: 1fr; }
+      .sidebar ul { max-height: 170px; }
+      .conversation { min-height: 55vh; }
+    }
+  </style>
+  <script src="/chat.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>商品问答</h1>
+      <a href="/upload.html">文档导入</a>
+    </header>
+    <div class="chat-layout">
+      <aside class="sidebar" aria-labelledby="sessions-heading">
+        <div class="sidebar-header">
+          <h2 id="sessions-heading">历史会话</h2>
+          <button type="button" class="secondary" id="new-session">新建会话</button>
+        </div>
+        <p id="empty-sessions" class="muted" hidden>暂无历史会话</p>
+        <ul id="sessions"></ul>
+        <button type="button" id="more-sessions" class="secondary" hidden>更多会话</button>
+      </aside>
+      <section class="conversation" aria-labelledby="conversation-title">
+        <h2 id="conversation-title">新会话</h2>
+        <div class="transcript" id="transcript">
+          <button type="button" id="older" class="secondary" hidden>加载更早的消息</button>
+          <p id="empty-chat" class="muted">可以询问商品规格、使用方法或故障排查。</p>
+          <div id="turns" aria-live="polite"></div>
+        </div>
+        <form id="composer">
+          <textarea id="question" aria-label="问题" placeholder="输入你的商品问题" maxlength="4000" required></textarea>
+          <div class="composer-actions">
+            <p id="status" class="muted" role="status"></p>
+            <button type="submit" class="primary" id="send">发送</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

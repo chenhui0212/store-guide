@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from api import ingestion
+from api import ingestion, query
 from api.exception_handlers import register_exception_handlers
 from services.ingestion_service import IngestionService
 
@@ -26,6 +26,7 @@ register_exception_handlers(app)
 
 # 添加路由
 app.include_router(ingestion.router)
+app.include_router(query.router)
 
 # 挂载静态资源
 app.mount("/", StaticFiles(directory="static", html=True), name="/")
