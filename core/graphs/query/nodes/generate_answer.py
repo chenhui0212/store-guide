@@ -4,11 +4,12 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.exceptions import LLMError
-from core.graphs.query.state import QueryState
+from core.graphs.query.state import ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
+from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from prompts.query_prompts import ANSWER_SYSTEM_PROMPT, ANSWER_USER_PROMPT
 
-_NO_ITEM_ANSWER = "抱歉，没有找到相关商品。请提供更完整的商品名称或型号。"
+_NO_ITEM_ANSWER = "抱歉，没有找到相关商品。请提供更完整的商品名称。"
 _MARKDOWN_IMAGE_RE = re.compile(
     r"!\[(?P<caption>(?:\\.|[^]\\\r\n])*)]\([ \t]*"
     r"(?P<target><[^<>\r\n]+>|[^()\s]+)[ \t]*\)"
@@ -20,25 +21,55 @@ def generate_answer(state: QueryState) -> dict[str, str]:
     """生成答案"""
     matches = state["item_matches"]
     if not any(match["confirmed"] or match["options"] for match in matches):
-        return {"answer": _NO_ITEM_ANSWER}
+        answer = _NO_ITEM_ANSWER
+    elif any(not match["confirmed"] for match in matches):
+        answer = _clarify_items(matches)
+    else:
+        answer = _answer_from_references(state)
 
-    item_names = [match["confirmed"] for match in matches]
+    _save_chat_messages(answer, state)
+    return {"answer": answer}
+
+
+def _clarify_items(matches: list[ItemMatch]) -> str:
+    lines = ["请确认你要查询的商品。"]
+    for match in matches:
+        if match["confirmed"]:
+            continue
+        if not match["options"]:
+            lines.append(f"\n请补充「{match['mention']}」的完整名称。")
+            continue
+        lines.append(f"\n「{match['mention']}」的候选商品\n")
+        lines.extend(f"{number}. {name}" for number, name in enumerate(match["options"], 1))
+    lines.append("\n你可以直接回复商品名称。")
+    return "\n".join(lines)
+
+
+def _answer_from_references(state: QueryState) -> str:
+    item_names = [match["confirmed"] for match in state["item_matches"]]
     references, images = _build_references(state["reranked_chunks"])
     try:
         result = chat_llm.invoke([
             SystemMessage(ANSWER_SYSTEM_PROMPT),
             HumanMessage(ANSWER_USER_PROMPT.format(
                 item_names="、".join(item_names),
-                chat_history="暂无历史对话",
+                chat_history=state.get("chat_history", "暂无历史对话"),
                 references=references,
-                question=state["question"],
+                question=state["resolved_question"],
             )),
         ])
     except Exception as error:
         raise LLMError(f"生成答案失败: {error}", node_name="generate_answer") from error
 
-    answer = _render_images(result.text, images)
-    return {"answer": answer}
+    return _render_images(result.text, images)
+
+
+def _save_chat_messages(answer: str, state: QueryState):
+    user_id = state.get("user_id")
+    session_id = state.get("session_id")
+    task_id = state.get("task_id")
+    if user_id is not None and session_id is not None and task_id is not None:
+        get_chat_history_store().save_turn(session_id, task_id, state["question"], answer, user_id=user_id)
 
 
 def _build_references(chunks: list[Document]) -> tuple[str, dict[str, str]]:

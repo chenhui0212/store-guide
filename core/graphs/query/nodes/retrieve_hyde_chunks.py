@@ -14,7 +14,7 @@ from prompts.query_prompts import HYDE_SYSTEM_PROMPT, HYDE_USER_PROMPT
 def retrieve_hyde_chunks(state: QueryState) -> dict[str, list[Document]]:
     """假设性文档检索商品文档块"""
     item_names = [match["confirmed"] for match in state["item_matches"]]
-    hyde_query = _generate_hyde_query(state["question"], item_names)
+    hyde_query = _generate_hyde_query(state["resolved_question"], item_names)
     try:
         dense_vector, sparse_vector = encode_embedding_query(hyde_query)
     except Exception as e:

@@ -8,7 +8,7 @@ from core.graphs.query.state import QueryState
 from infrastructure.models.rerank import score_pairs
 
 
-def rerank(state: QueryState) -> dict[str, list[Document]]:
+def rerank_chunks(state: QueryState) -> dict[str, list[Document]]:
     """重排序"""
     min_chunks = config.RERANK_MIN_CHUNKS
     max_chunks = config.RERANK_MAX_CHUNKS
@@ -18,7 +18,7 @@ def rerank(state: QueryState) -> dict[str, list[Document]]:
     if not 0 < score_gap <= 1:
         raise ConfigurationError("重排分差阈值必须大于 0 且不超过 1", node_name="rerank")
 
-    question = state["question"]
+    question = state["resolved_question"]
     chunks = state["rrf_chunks"]
     ranked_by_item: defaultdict[str | None, list[tuple[Document, float]]] = defaultdict(list)
     try:

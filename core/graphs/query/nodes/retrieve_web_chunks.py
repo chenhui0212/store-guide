@@ -17,7 +17,7 @@ def retrieve_web_chunks(state: QueryState) -> dict[str, list[Document]]:
         logger.warning("未配置 TAVILY_API_KEY，跳过网络检索")
         return {"web_chunks": []}
 
-    query = state["question"]
+    query = state["resolved_question"]
     try:
         search = TavilySearch(
             tavily_api_key=config.TAVILY_API_KEY,

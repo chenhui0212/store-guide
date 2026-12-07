@@ -29,7 +29,7 @@ query_rewriter = chat_llm.with_structured_output(
 def retrieve_chunks(state: QueryState) -> dict[str, str | list[Document]]:
     """检索商品文档块"""
     item_names = [match["confirmed"] for match in state["item_matches"]]
-    retrieval_query = _rewrite_query(state["question"], item_names)
+    retrieval_query = _rewrite_query(state["resolved_question"], item_names)
     try:
         dense_vector, sparse_vector = encode_embedding_query(retrieval_query)
     except Exception as e:
