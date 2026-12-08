@@ -1,10 +1,11 @@
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 
-from schema.query import AskRequest, SessionList, TurnCreated, TurnList
-from services.query_service import QueryService, get_query_service
+from infrastructure.query_sse import stream_query_status
+from schema.query import AskRequest, QueryTaskAccepted, SessionList, TurnList
+from services.query_service import QueryService
 
 router = APIRouter(prefix="/api/v1/query")
 _USER_COOKIE = "store_guide_chat_owner"
@@ -28,15 +29,20 @@ def _chat_user_id(request: Request, response: Response) -> UUID:
         return user_id
 
 
+def _query_service(request: Request) -> QueryService:
+    return request.app.state.query_service
+
+
 ChatUserId = Annotated[UUID, Depends(_chat_user_id)]
-Service = Annotated[QueryService, Depends(get_query_service)]
+Service = Annotated[QueryService, Depends(_query_service)]
 PageLimit = Annotated[int, Query(ge=1, le=100)]
 
 
-@router.post("/turns", response_model=TurnCreated)
-def ask_first_turn(body: AskRequest, user_id: ChatUserId, service: Service) -> TurnCreated:
-    turn = service.ask(user_id, None, body.question, body.task_id)
-    return TurnCreated(turn=turn)
+@router.post("/turns", response_model=QueryTaskAccepted)
+def ask_first_turn(
+    body: AskRequest, user_id: ChatUserId, service: Service, background_tasks: BackgroundTasks,
+) -> QueryTaskAccepted:
+    return service.ask(user_id, None, body.question, background_tasks)
 
 
 @router.get("/sessions", response_model=SessionList)
@@ -65,7 +71,13 @@ def list_turns(
     )
 
 
-@router.post("/sessions/{session_id}/turns", response_model=TurnCreated)
-def ask(session_id: UUID, body: AskRequest, user_id: ChatUserId, service: Service) -> TurnCreated:
-    turn = service.ask(user_id, session_id, body.question, body.task_id)
-    return TurnCreated(turn=turn)
+@router.post("/sessions/{session_id}/turns", response_model=QueryTaskAccepted)
+def ask(
+    session_id: UUID, body: AskRequest, user_id: ChatUserId, service: Service, background_tasks: BackgroundTasks,
+) -> QueryTaskAccepted:
+    return service.ask(user_id, session_id, body.question, background_tasks)
+
+
+@router.get("/tasks/{task_id}", response_class=Response)
+async def task_status(task_id: UUID, user_id: ChatUserId) -> Response:
+    return stream_query_status(user_id, task_id)

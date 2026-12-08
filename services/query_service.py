@@ -1,59 +1,70 @@
-from functools import lru_cache
-from uuid import UUID, uuid4, uuid5
+import logging
+from uuid import UUID, uuid4
+
+from fastapi import BackgroundTasks
 
 from core.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
+from core.graphs.query.events import QueryProgress
 from core.graphs.query.graph import build_query_graph
-from infrastructure.storage.postgres_chat_store import PostgresChatStore, get_chat_history_store
+from core.graphs.query.state import QueryState
+from infrastructure.storage.postgres_chat_store import get_chat_history_store
+from infrastructure.storage.query_task_store import query_task_store
+from schema.query import QueryTaskAccepted
+
+logger = logging.getLogger(__name__)
 
 
 class QueryService:
-    def __init__(self, store: PostgresChatStore) -> None:
-        self._store = store
+    def __init__(self) -> None:
         self._graph = build_query_graph()
+        self._store = get_chat_history_store()
 
     def list_sessions(self, user_id: UUID, *, limit: int, offset: int) -> list[ChatSession]:
         return self._store.list_sessions(user_id, limit=limit, offset=offset)
 
     def list_turns(
-        self, user_id: UUID, session_id: UUID, *, limit: int, before_id: int | None,
+            self, user_id: UUID, session_id: UUID, *, limit: int, before_id: int | None,
     ) -> list[ChatTurn]:
         self._require_session(user_id, session_id)
         return self._store.list_turns(session_id, user_id=user_id, limit=limit, before_id=before_id)
 
     def ask(
-        self, user_id: UUID, session_id: UUID | None, question: str, task_id: UUID | None,
-    ) -> ChatTurn:
-        task_id = task_id or uuid4()
+            self, user_id: UUID, session_id: UUID | None, question: str, background_tasks: BackgroundTasks,
+    ) -> QueryTaskAccepted:
+        task_id = uuid4()
+        is_first_turn = session_id is None
         if session_id is None:
-            # 首次回复丢失时，相同任务编号的重试仍能找到原会话。
-            session_id = uuid5(user_id, str(task_id))
-            self._store.ensure_session(user_id, session_id)
+            session_id = uuid4()
+        else:
+            self._require_session(user_id, session_id)
 
-        self._require_session(user_id, session_id)
-        with self._store.lock_session(session_id):
-            existing = self._store.get_turn(session_id, task_id, user_id=user_id)
-            if existing is not None:
-                if existing.question != question:
-                    raise ServiceError("query_task_conflict", "该任务编号已用于其他问题")
-                return existing
+        state = QueryState(user_id=user_id, session_id=session_id, task_id=task_id, question=question)
+        query_task_store.register((user_id, task_id), session_id)
+        background_tasks.add_task(self._run_query, state, is_first_turn)
+        return QueryTaskAccepted(task_id=task_id)
 
-            self._graph.invoke({
-                "user_id": user_id,
-                "session_id": session_id,
-                "task_id": task_id,
-                "question": question,
-            })
-            saved = self._store.get_turn(session_id, task_id, user_id=user_id)
-            if saved is None:
-                raise ServiceError("chat_storage_error", "会话记录保存失败")
-            return saved
+    def _run_query(self, state: QueryState, is_first_turn: bool) -> None:
+        user_id, session_id, task_id = state["user_id"], state["session_id"], state["task_id"]
+        key = (user_id, task_id)
+        completion = None
+        try:
+            with self._store.lock_session(session_id):
+                if is_first_turn:
+                    self._store.create_session(user_id, session_id)
+
+                for progress in self._graph.stream(state, stream_mode="custom"):
+                    query_task_store.update(key, progress)
+
+                completion = QueryProgress("succeeded", "执行完成")
+        except ServiceError as error:
+            completion = QueryProgress("failed", error.message, error.code)
+        except Exception:
+            logger.exception("查询任务执行失败，task_id=%s", task_id)
+            completion = QueryProgress("failed", "回复生成失败，请重试", "query_failed")
+
+        query_task_store.update(key, completion)
 
     def _require_session(self, user_id: UUID, session_id: UUID) -> None:
         if not self._store.owns_session(user_id, session_id):
             raise ServiceError("chat_session_not_found", "会话不存在")
-
-
-@lru_cache(maxsize=1)
-def get_query_service() -> QueryService:
-    return QueryService(get_chat_history_store())

@@ -6,6 +6,7 @@ from pymilvus.exceptions import MilvusException
 
 import core.config as config
 from core.exceptions import EmbeddingError, LLMError, SearchError
+from core.graphs.query.events import report_query_progress
 from core.graphs.query.state import ItemCandidate, ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
 from infrastructure.models.embedding import encode_embedding_query
@@ -27,10 +28,12 @@ item_mentions_extractor = chat_llm.with_structured_output(
 
 def resolve_item_name(state: QueryState) -> dict[str, Any]:
     """识别查询中的商品名"""
+    report_query_progress("running", "正在识别查询商品")
     chat_history = _get_chat_history(state)
     extracted = _extract_item_mentions(state["question"], chat_history)
     item_matches: list[ItemMatch] = []
     try:
+        report_query_progress("running", "正在确认商品名")
         for mention in extracted.mentions:
             items = _find_similar_items(mention)
             confirmed = _confirm_item(mention, items)

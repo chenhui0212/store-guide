@@ -108,6 +108,60 @@ function turnsPath(id) {
   return "/sessions/" + encodeURIComponent(id) + "/turns";
 }
 
+function addReplyProgress(turn) {
+  const bubble = document.createElement("div");
+  bubble.className = "bubble answer reply-progress";
+  const label = document.createElement("span");
+  label.textContent = "正在提交问题";
+  const dots = document.createElement("span");
+  dots.className = "reply-dots";
+  dots.setAttribute("aria-hidden", "true");
+  dots.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
+  bubble.append(label, dots);
+  turn.append(bubble);
+  return label;
+}
+
+function waitForTask(taskId, label) {
+  return new Promise((resolve, reject) => {
+    const url = "/api/v1/query/tasks/" + encodeURIComponent(taskId);
+    const source = new EventSource(url);
+    let reconnectTimer;
+
+    function finish(callback, value) {
+      clearTimeout(reconnectTimer);
+      source.close();
+      callback(value);
+    }
+
+    source.onopen = () => {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
+    };
+    source.onerror = () => {
+      const error = new Error("进度连接已断开，请重试。");
+      if (source.readyState === EventSource.CLOSED) {
+        finish(reject, error);
+        return;
+      }
+      label.textContent = "正在重新连接进度";
+      reconnectTimer ??= setTimeout(() => finish(reject, error), 30000);
+    };
+    source.addEventListener("status", (event) => {
+      try {
+        const progress = JSON.parse(event.data);
+        if (progress.status === "succeeded" || progress.status === "failed") {
+          finish(resolve, progress);
+        } else {
+          label.textContent = progress.message;
+        }
+      } catch {
+        finish(reject, new Error("无法读取查询进度，请重试。"));
+      }
+    });
+  });
+}
+
 function setActiveSession(id) {
   sessionId = id;
   const url = id ? "#" + id : window.location.pathname + window.location.search;
@@ -126,15 +180,6 @@ async function openSession(id) {
   questionInput.value = "";
   retryTask = null;
   transcript.scrollTop = transcript.scrollHeight;
-}
-
-function newTaskId() {
-  if (crypto.randomUUID) return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
 newSession.addEventListener("click", () => {
@@ -165,31 +210,43 @@ composer.addEventListener("submit", (event) => {
   const question = questionInput.value.trim();
   if (!question) return;
   runAction(async () => {
-    if (retryTask?.question !== question) retryTask = {question, task_id: newTaskId()};
     const pending = turnElement({question});
+    const progress = addReplyProgress(pending);
     turns.append(pending);
     emptyChat.hidden = true;
     questionInput.value = "";
     transcript.scrollTop = transcript.scrollHeight;
 
-    const data = await request(sessionId ? turnsPath(sessionId) : "/turns", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(retryTask),
-    }).catch((error) => {
+    let turn;
+    try {
+      if (retryTask?.question !== question) {
+        retryTask = null;
+        const {task_id} = await request(sessionId ? turnsPath(sessionId) : "/turns", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({question}),
+        });
+        retryTask = {question, task_id};
+      }
+
+      progress.textContent = "等待处理";
+      const result = await waitForTask(retryTask.task_id, progress);
+      retryTask = null;
+      if (result.status === "failed") throw new Error(result.message);
+      turn = result.turn;
+    } catch (error) {
       pending.remove();
       emptyChat.hidden = turns.childElementCount > 0;
       questionInput.value = question;
       throw error;
-    });
+    }
 
-    if (!sessionId) setActiveSession(data.turn.session_id);
-    pending.replaceWith(turnElement(data.turn));
-    retryTask = null;
+    if (!sessionId) setActiveSession(turn.session_id);
+    pending.replaceWith(turnElement(turn));
     transcript.scrollTop = transcript.scrollHeight;
     await loadSessions();
     title.textContent = sessions.find((session) => session.session_id === sessionId)?.title || "新会话";
-  }, "正在生成回复…");
+  });
 });
 
 runAction(async () => {

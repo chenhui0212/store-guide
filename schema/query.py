@@ -5,6 +5,7 @@ from uuid import UUID
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, ConfigDict, StringConstraints, computed_field
 
+from core.graphs.query.events import QueryStatus
 from schema.response import ApiResponse
 
 _markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
@@ -12,7 +13,6 @@ _markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
 
 class AskRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
-    task_id: UUID | None = None
 
 
 class SessionInfo(BaseModel):
@@ -45,8 +45,14 @@ class SessionList(ApiResponse):
     has_more: bool
 
 
-class TurnCreated(ApiResponse):
-    turn: TurnInfo
+class QueryTaskAccepted(ApiResponse):
+    task_id: UUID
+
+
+class QueryTaskStatus(ApiResponse):
+    task_id: UUID
+    status: QueryStatus
+    turn: TurnInfo | None = None
 
 
 class TurnList(ApiResponse):

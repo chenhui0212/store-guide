@@ -7,6 +7,7 @@ from pymilvus.exceptions import MilvusException
 
 import core.config as config
 from core.exceptions import EmbeddingError, SearchError, LLMError
+from core.graphs.query.events import report_query_progress
 from core.graphs.query.state import QueryState
 from infrastructure.models.chat import chat_llm
 from infrastructure.models.embedding import encode_embedding_query
@@ -28,6 +29,7 @@ query_rewriter = chat_llm.with_structured_output(
 
 def retrieve_chunks(state: QueryState) -> dict[str, str | list[Document]]:
     """检索商品文档块"""
+    report_query_progress("running", "正在检索商品资料")
     item_names = [match["confirmed"] for match in state["item_matches"]]
     retrieval_query = _rewrite_query(state["resolved_question"], item_names)
     try:

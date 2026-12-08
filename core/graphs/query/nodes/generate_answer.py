@@ -4,6 +4,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.exceptions import LLMError
+from core.graphs.query.events import report_query_progress
 from core.graphs.query.state import ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
@@ -19,6 +20,7 @@ _IMAGE_REFERENCE_RE = re.compile(r"\[\[IMAGE_\d+]]")
 
 def generate_answer(state: QueryState) -> dict[str, str]:
     """生成答案"""
+    report_query_progress("running", "正在生成回复")
     matches = state["item_matches"]
     if not any(match["confirmed"] or match["options"] for match in matches):
         answer = _NO_ITEM_ANSWER

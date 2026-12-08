@@ -56,12 +56,11 @@ class PostgresChatStore:
                 ON chat_turns (session_id, id DESC)
                 """)
 
-    def ensure_session(self, user_id: UUID, session_id: UUID) -> None:
+    def create_session(self, user_id: UUID, session_id: UUID) -> None:
         with self._connect() as conn:
             conn.execute("""
                 INSERT INTO chat_sessions (session_id, user_id)
                 VALUES (%s, %s)
-                ON CONFLICT (session_id) DO NOTHING
                 """, (session_id, user_id))
 
     def list_sessions(self, user_id: UUID, *, limit: int, offset: int) -> list[ChatSession]:
@@ -125,13 +124,12 @@ class PostgresChatStore:
 
     @contextmanager
     def lock_session(self, session_id: UUID) -> Iterator[None]:
-        # 连接关闭时释放锁，模型运行期间无需保持打开的事务。
         with self._connect(autocommit=True) as conn:
             acquired, = conn.execute(
                 "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))", (str(session_id),),
             ).fetchone()
             if not acquired:
-                raise ServiceError("query_in_progress", "该会话正在生成回复，请稍后重试")
+                raise ServiceError("query_in_progress", "该会话正在运行中，请稍后重试")
             yield
 
 

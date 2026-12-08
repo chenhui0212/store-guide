@@ -8,12 +8,15 @@ from starlette.concurrency import run_in_threadpool
 from api import ingestion, query
 from api.exception_handlers import register_exception_handlers
 from services.ingestion_service import IngestionService
+from services.query_service import QueryService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     service = IngestionService()
+    query_service = QueryService()
     app.state.ingestion_service = service
+    app.state.query_service = query_service
     try:
         yield
     finally:

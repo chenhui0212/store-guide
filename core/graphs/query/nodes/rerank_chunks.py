@@ -4,12 +4,14 @@ from langchain_core.documents import Document
 
 import core.config as config
 from core.exceptions import ConfigurationError, RerankError
+from core.graphs.query.events import report_query_progress
 from core.graphs.query.state import QueryState
 from infrastructure.models.rerank import score_pairs
 
 
 def rerank_chunks(state: QueryState) -> dict[str, list[Document]]:
     """重排序"""
+    report_query_progress("running", "正在重排检索结果")
     min_chunks = config.RERANK_MIN_CHUNKS
     max_chunks = config.RERANK_MAX_CHUNKS
     score_gap = config.RERANK_SCORE_GAP
