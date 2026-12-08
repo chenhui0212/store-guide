@@ -40,7 +40,7 @@ docker compose up -d standalone postgres
 python -m uvicorn main:app
 ```
 
-启动后打开[文档上传页](http://127.0.0.1:8000/upload.html)或[商品问答页](http://127.0.0.1:8000/chat.html)。可在 [Swagger UI](http://127.0.0.1:8000/docs) 调试接口。
+启动后打开 [Store Guide](http://127.0.0.1:8000/)，在左侧切换商品问答和文档导入。可在 [Swagger UI](http://127.0.0.1:8000/docs) 调试接口。
 
 ## 导入流程
 

@@ -1,3 +1,4 @@
+const chatView = document.querySelector("#chat-view");
 const sessionsList = document.querySelector("#sessions");
 const emptySessions = document.querySelector("#empty-sessions");
 const moreSessions = document.querySelector("#more-sessions");
@@ -23,6 +24,17 @@ let sessionId = null;
 let beforeId = null;
 let retryTask = null;
 let busy = false;
+let initialized = false;
+let scrollOnShow = false;
+
+function scrollToLatestTurn() {
+  if (chatView.hidden) {
+    scrollOnShow = true;
+    return;
+  }
+  transcript.scrollTop = transcript.scrollHeight;
+  scrollOnShow = false;
+}
 
 async function request(path, options) {
   const response = await fetch("/api/v1/query" + path, options);
@@ -226,7 +238,7 @@ function waitForTask(taskId, {label, preview, indicator}) {
         preview.textContent = visibleText;
         preview.hidden = false;
         indicator.hidden = true;
-        transcript.scrollTop = transcript.scrollHeight;
+        scrollToLatestTurn();
       } catch {
         finish(reject, new Error("无法读取回答预览，请重试。"));
       }
@@ -251,7 +263,7 @@ async function openSession(id) {
   emptyChat.hidden = data.turns.length > 0;
   questionInput.value = "";
   retryTask = null;
-  transcript.scrollTop = transcript.scrollHeight;
+  scrollToLatestTurn();
 }
 
 function resetConversation() {
@@ -361,7 +373,7 @@ composer.addEventListener("submit", (event) => {
     turns.append(pending);
     emptyChat.hidden = true;
     questionInput.value = "";
-    transcript.scrollTop = transcript.scrollHeight;
+    scrollToLatestTurn();
 
     let turn;
     try {
@@ -389,15 +401,21 @@ composer.addEventListener("submit", (event) => {
 
     if (!sessionId) setActiveSession(turn.session_id);
     pending.replaceWith(turnElement(turn));
-    transcript.scrollTop = transcript.scrollHeight;
+    scrollToLatestTurn();
     await loadSessions();
     title.textContent = sessions.find((session) => session.session_id === sessionId)?.title || "新会话";
   });
 });
 
-runAction(async () => {
-  await loadSessions();
-  const requestedSession = window.location.hash.slice(1);
-  const id = requestedSession || sessions[0]?.session_id;
-  if (id) await openSession(id);
-}, "正在加载会话…");
+export function showChat() {
+  if (scrollOnShow) scrollToLatestTurn();
+  if (initialized) return;
+
+  initialized = true;
+  void runAction(async () => {
+    await loadSessions();
+    const requestedSession = window.location.hash.slice(1);
+    const id = requestedSession || sessions[0]?.session_id;
+    if (id) await openSession(id);
+  }, "正在加载会话…");
+}
