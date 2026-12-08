@@ -187,6 +187,31 @@ button:disabled { cursor: default; opacity: .6; }
 .answer table { border-collapse: collapse; }
 .answer td, .answer th { border: 1px solid #dce6ea; padding: 6px 9px; }
 
+.item-clarification { width: min(420px, 100%); }
+.item-clarification > p { margin: 10px 0; }
+.item-clarification > p:first-child { font-weight: 650; }
+.item-clarification > p:has(+ ol) {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border: 1px solid #dce8ed;
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: #edf5f8;
+  color: #175b73;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.item-clarification > ol {
+  margin: 0;
+  padding: 2px 12px 2px 34px;
+  border: 1px solid #dce8ed;
+  border-radius: 0 0 9px 9px;
+}
+.item-clarification > ol > li { padding: 8px 2px 8px 4px; font-weight: 550; }
+.item-clarification > ol > li + li { border-top: 1px solid #e6eef1; }
+.item-clarification > ol > li::marker { color: #175b73; font-weight: 700; }
+.item-clarification > p:last-child { color: #526974; font-size: .875rem; }
+
 .reply-progress { display: flex; align-items: center; gap: 10px; color: #526974; }
 .reply-progress[hidden] { display: none; }
 .reply-preview { white-space: pre-wrap; }

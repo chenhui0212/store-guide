@@ -1,4 +1,4 @@
-import {showChat} from "./chat.js?v=6";
+import {showChat} from "./chat.js?v=7";
 import {showIngestion, stopIngestionPreview} from "./upload.js?v=10";
 
 const tabList = document.querySelector(".workspace-tabs");

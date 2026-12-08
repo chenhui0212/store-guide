@@ -144,6 +144,9 @@ function turnElement(turn) {
     const answer = document.createElement("div");
     answer.className = "bubble answer";
     answer.innerHTML = turn.answer_html;
+    if (answer.firstElementChild?.textContent === "请确认你要查询的商品。") {
+      answer.classList.add("item-clarification");
+    }
     element.append(answer);
   }
   return element;

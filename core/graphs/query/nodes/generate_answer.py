@@ -34,16 +34,17 @@ def generate_answer(state: QueryState) -> dict[str, str]:
 
 
 def _clarify_items(matches: list[ItemMatch]) -> str:
+    pending = [match for match in matches if not match["confirmed"]]
+    missing = [match["mention"] for match in pending if not match["options"]]
+    if missing:
+        return "\n\n".join(f"请补充「{mention}」的完整名称。" for mention in missing)
+
     lines = ["请确认你要查询的商品。"]
-    for match in matches:
-        if match["confirmed"]:
-            continue
-        if not match["options"]:
-            lines.append(f"\n请补充「{match['mention']}」的完整名称。")
-            continue
+    for match in pending:
         lines.append(f"\n「{match['mention']}」的候选商品\n")
         lines.extend(f"{number}. {name}" for number, name in enumerate(match["options"], 1))
-    lines.append("\n你可以直接回复商品名称。")
+
+    lines.append("\n可直接回复候选编号。")
     return "\n".join(lines)
 
 
