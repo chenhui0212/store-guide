@@ -9,18 +9,18 @@ const tasksEmpty = document.querySelector('#tasks-empty');
 const tasks = document.querySelector('#tasks');
 const taskList = document.querySelector('#task-list');
 const taskTemplate = document.querySelector('#task-template');
+const clearCompletedButton = document.querySelector('#clear-completed-tasks');
 const referenceFlow = document.querySelector('#reference-flow');
 const flowMessage = document.querySelector('#flow-message');
 const taskStorageKey = 'store-guide.ingestion.tasks';
-const taskRecords = new WeakMap();
-const flowViews = new WeakMap();
+const taskRecords = new Map();
 const nodeLabels = new Map();
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const verticalFlow = window.matchMedia('(max-width: 900px)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const previewStepMs = 3000;
 const previewPauseMs = 3000;
-let flowDefinition;
+let referenceDiagram;
 let initialized = false;
 let previewTimer;
 
@@ -33,7 +33,11 @@ const statusLabels = {
   unavailable: '查询失败',
 };
 
-const flowStates = { pending: '等待处理', running: '进行中', done: '已完成', failed: '失败' };
+const taskStatusPriority = {queued: 1, succeeded: 2};
+
+function taskPriority(task) {
+  return taskStatusPriority[task.status] ?? 0;
+}
 
 function groupFlowNodes(edges) {
   const pending = new Set(edges.flatMap(edge => [edge.source, edge.target]));
@@ -50,9 +54,9 @@ function groupFlowNodes(edges) {
   return columns;
 }
 
-function drawFlowEdges(diagram) {
-  const {edges, nodes, svg} = flowViews.get(diagram);
-  const bounds = diagram.getBoundingClientRect();
+function drawFlowEdges() {
+  const {edges, nodes, svg} = referenceDiagram;
+  const bounds = referenceFlow.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
 
   svg.setAttribute('viewBox', `0 0 ${bounds.width} ${bounds.height}`);
@@ -71,21 +75,17 @@ function drawFlowEdges(diagram) {
   }
 }
 
-const flowResizeObserver = new ResizeObserver(entries => {
-  for (const entry of entries) drawFlowEdges(entry.target);
-});
+const flowResizeObserver = new ResizeObserver(drawFlowEdges);
 
-function mountFlow(diagram) {
-  const upload = diagram.querySelector('[data-upload-step]');
+function mountReferenceFlow(businessEdges) {
+  const upload = referenceFlow.querySelector('[data-upload-step]');
   const uploadKey = Symbol();
-  const { columns: businessColumns, edges: businessEdges } = flowDefinition;
-  const columns = upload ? [[uploadKey], ...businessColumns] : businessColumns;
-  const edges = upload
-    ? [...businessEdges, ...(businessColumns[0] ?? []).map(target => ({source: uploadKey, target}))]
-    : businessEdges;
+  const businessColumns = groupFlowNodes(businessEdges);
+  const columns = [[uploadKey], ...businessColumns];
+  const edges = [...businessEdges, ...(businessColumns[0] ?? []).map(target => ({source: uploadKey, target}))];
   const lanes = Math.max(1, ...columns.map(column => column.length));
-  diagram.style.setProperty('--flow-columns', Math.max(1, columns.length));
-  diagram.style.setProperty('--flow-rows', lanes * 2 - 1);
+  referenceFlow.style.setProperty('--flow-columns', columns.length);
+  referenceFlow.style.setProperty('--flow-rows', lanes * 2 - 1);
 
   const nodes = new Map();
   const steps = columns.flatMap((column, index) => column.map((id, lane) => {
@@ -97,70 +97,33 @@ function mountFlow(diagram) {
       const dot = document.createElement('span');
       dot.className = 'flow-dot';
       dot.setAttribute('aria-hidden', 'true');
-      const caption = document.createElement('span');
       const label = document.createElement('span');
       label.className = 'flow-label';
       label.textContent = nodeLabels.get(id) ?? id;
-      const duration = document.createElement('span');
-      duration.className = 'flow-duration';
-      duration.hidden = true;
-      caption.append(label, duration);
-      step.append(dot, caption);
+      step.append(dot, label);
     }
     step.style.setProperty('--step-column', index + 1);
     step.style.setProperty('--step-row', lanes - column.length + lane * 2 + 1);
     nodes.set(id, step);
     return step;
   }));
-  diagram.querySelector('.flow-steps').replaceChildren(...steps);
+  referenceFlow.querySelector('.flow-steps').replaceChildren(...steps);
 
-  const svg = diagram.querySelector('.flow-lines');
+  const svg = referenceFlow.querySelector('.flow-lines');
   const edgeViews = edges.map(({source, target}) => {
     const element = document.createElementNS(svgNamespace, 'g');
     element.classList.add('flow-edge');
     const line = document.createElementNS(svgNamespace, 'path');
     line.classList.add('flow-edge-line');
-    element.append(line);
-    if (upload) {
-      const signal = document.createElementNS(svgNamespace, 'path');
-      signal.classList.add('flow-edge-signal');
-      signal.setAttribute('pathLength', '1');
-      element.append(signal);
-    }
+    const signal = document.createElementNS(svgNamespace, 'path');
+    signal.classList.add('flow-edge-signal');
+    signal.setAttribute('pathLength', '1');
+    element.append(line, signal);
     return {source, target, element};
   });
   svg.replaceChildren(...edgeViews.map(edge => edge.element));
-  flowViews.set(diagram, {columns, edges: edgeViews, nodes, svg});
-  flowResizeObserver.observe(diagram);
-}
-
-function renderFlow(diagram, task) {
-  const flow = flowViews.get(diagram);
-  if (!flow) return;
-
-  const completed = new Map();
-  for (const node of task?.completed_nodes ?? []) {
-    completed.set(node.name, (completed.get(node.name) ?? 0) + node.duration_seconds);
-  }
-  for (const [id, step] of flow.nodes) {
-    let state = 'pending';
-    if (completed.has(id)) {
-      state = 'done';
-    } else if (id === task?.stage) {
-      state = task.status === 'failed' ? 'failed' : 'running';
-    }
-    const duration = step.querySelector('.flow-duration');
-    const elapsed = completed.get(id);
-    const time = elapsed === undefined ? '' : `${elapsed.toFixed(2)} 秒`;
-    if (duration) {
-      duration.hidden = !time;
-      duration.textContent = time;
-    }
-    step.dataset.state = state;
-    step.setAttribute('aria-current', state === 'running' ? 'step' : 'false');
-    const label = step.querySelector('.flow-label').textContent;
-    step.setAttribute('aria-label', [label, flowStates[state], time].filter(Boolean).join('，'));
-  }
+  referenceDiagram = {columns, edges: edgeViews, nodes, svg};
+  flowResizeObserver.observe(referenceFlow);
 }
 
 function renderReferenceStep(flow, currentColumn) {
@@ -182,7 +145,7 @@ export function stopIngestionPreview() {
 
 function playReferenceFlow() {
   stopIngestionPreview();
-  const flow = flowViews.get(referenceFlow);
+  const flow = referenceDiagram;
   if (!flow) return;
   if (reducedMotion.matches || referenceFlow.closest('[hidden]')) {
     renderReferenceStep(flow, -1);
@@ -206,25 +169,15 @@ function playReferenceFlow() {
 
 reducedMotion.addEventListener('change', playReferenceFlow);
 
-function mountTaskFlow(card) {
-  if (!flowDefinition?.columns.length) return;
-  const workflow = card.querySelector('.task-workflow');
-  const diagram = workflow.querySelector('.flow-diagram');
-  workflow.hidden = false;
-  mountFlow(diagram);
-  renderFlow(diagram, taskRecords.get(card).task);
-}
-
 async function loadFlow() {
   try {
     const response = await fetch('/api/v1/ingestion/graph');
     const graph = await response.json();
     if (!response.ok || graph.code !== 'success') throw new Error('Graph request failed');
     for (const node of graph.nodes) nodeLabels.set(node.id, node.label);
-    flowDefinition = {columns: groupFlowNodes(graph.edges), edges: graph.edges};
-    mountFlow(referenceFlow);
+    mountReferenceFlow(graph.edges);
     playReferenceFlow();
-    for (const card of taskList.children) mountTaskFlow(card);
+    for (const card of taskList.children) renderTaskTimeline(taskRecords.get(card));
     flowMessage.hidden = true;
   } catch {
     flowMessage.textContent = '暂时无法加载导入流程。';
@@ -255,18 +208,74 @@ function showTaskStatus(card, state, message = '') {
   detail.hidden = !message;
   if (detail.textContent !== message) {
     detail.textContent = message;
+    positionTaskTimeline(taskRecords.get(card));
   }
 }
 
-function renderTask(card, task) {
+function renderTaskStatus(card, task) {
   const showMessage = task.status === 'failed' || task.status === 'unavailable';
   showTaskStatus(card, task.status, showMessage ? task.message : '');
-  renderFlow(card.querySelector('.flow-diagram'), task);
 }
+
+function createTaskStep(name, state, detail) {
+  const step = document.createElement('li');
+  step.className = 'task-step';
+  step.dataset.state = state;
+  if (state === 'running') step.setAttribute('aria-current', 'step');
+
+  const label = document.createElement('span');
+  label.textContent = nodeLabels.get(name) ?? name;
+  const status = document.createElement('span');
+  status.className = 'task-step-detail';
+  status.textContent = detail;
+  step.append(label, status);
+  return step;
+}
+
+function positionTaskTimeline(record) {
+  const {timeline, following, scrollTop} = record;
+  if (timeline.clientHeight) timeline.scrollTop = following ? timeline.scrollHeight : scrollTop;
+}
+
+function renderTaskTimeline(record) {
+  const {timeline, task} = record;
+  const completed = task.completed_nodes ?? [];
+  const steps = completed.map(({name, duration_seconds}) => createTaskStep(name, 'done', `${duration_seconds.toFixed(2)} 秒`));
+  if (task.stage && task.stage !== completed.at(-1)?.name) {
+    if (task.status === 'running') steps.push(createTaskStep(task.stage, 'running', '进行中'));
+    if (task.status === 'failed') steps.push(createTaskStep(task.stage, 'failed', '失败'));
+  }
+  timeline.querySelector('.task-steps').replaceChildren(...steps);
+  timeline.hidden = steps.length === 0;
+  positionTaskTimeline(record);
+}
+
+function renderTaskList() {
+  const entries = [...taskRecords].reverse().sort(([, first], [, second]) => taskPriority(first.task) - taskPriority(second.task));
+  tasks.hidden = entries.length === 0;
+  tasksEmpty.hidden = entries.length > 0;
+  clearCompletedButton.disabled = !entries.some(([, record]) => record.task.status === 'succeeded');
+
+  for (const [index, [card, record]] of entries.entries()) {
+    const current = taskList.children[index];
+    if (current !== card) taskList.insertBefore(card, current);
+    positionTaskTimeline(record);
+  }
+}
+
+clearCompletedButton.addEventListener('click', () => {
+  for (const [card, record] of taskRecords) {
+    if (record.task.status !== 'succeeded') continue;
+    taskRecords.delete(card);
+    card.remove();
+  }
+  renderTaskList();
+  saveTasks();
+});
 
 function saveTasks() {
   try {
-    const records = Array.from(taskList.children, card => taskRecords.get(card));
+    const records = Array.from(taskRecords.values(), ({filename, task}) => ({filename, task})).reverse();
     sessionStorage.setItem(taskStorageKey, JSON.stringify(records));
   } catch {
     // 浏览器限制存储时，任务状态仍可在当前页面查看。
@@ -274,23 +283,34 @@ function saveTasks() {
 }
 
 function updateTask(card, task) {
+  renderTaskStatus(card, task);
   const record = taskRecords.get(card);
-  if (JSON.stringify(record.task) !== JSON.stringify(task)) {
-    record.task = task;
-    saveTasks();
-  }
-  renderTask(card, task);
+  if (JSON.stringify(record.task) === JSON.stringify(task)) return;
+
+  const orderChanged = taskPriority(record.task) !== taskPriority(task);
+  record.task = task;
+  saveTasks();
+  renderTaskTimeline(record);
+  if (orderChanged) renderTaskList();
 }
 
 function addTaskCard(filename, task) {
   const card = taskTemplate.content.firstElementChild.cloneNode(true);
-  card.querySelector('.task-name').textContent = filename;
-  taskRecords.set(card, {filename, task});
+  const name = card.querySelector('.task-name');
+  name.textContent = filename;
+  name.title = filename;
+  const timeline = card.querySelector('.task-timeline');
+  timeline.setAttribute('aria-label', `${filename}的导入步骤`);
+  const record = {filename, task, timeline, following: true, scrollTop: 0};
+  taskRecords.set(card, record);
+  timeline.addEventListener('scroll', () => {
+    if (!timeline.clientHeight) return;
+    record.scrollTop = timeline.scrollTop;
+    record.following = timeline.scrollHeight - timeline.clientHeight - record.scrollTop <= 6;
+  }, {passive: true});
   taskList.prepend(card);
-  tasksEmpty.hidden = true;
-  tasks.hidden = false;
-  renderTask(card, task);
-  mountTaskFlow(card);
+  renderTaskStatus(card, task);
+  renderTaskTimeline(record);
   return card;
 }
 
@@ -310,6 +330,7 @@ function restoreTasks() {
     const card = addTaskCard(record.filename, task);
     if (task.status === 'queued' || task.status === 'running') void trackTask(card);
   }
+  renderTaskList();
 }
 
 async function trackTask(card) {
@@ -361,6 +382,7 @@ async function uploadFile(file) {
   }
 
   const card = addTaskCard(file.name, task);
+  renderTaskList();
   saveTasks();
   void trackTask(card);
 }
@@ -423,6 +445,7 @@ form.addEventListener('submit', async event => {
 
 export function showIngestion() {
   if (initialized) {
+    for (const card of taskList.children) positionTaskTimeline(taskRecords.get(card));
     playReferenceFlow();
     return;
   }

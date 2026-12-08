@@ -13,6 +13,9 @@ from dotenv import load_dotenv
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+# 避免 MinerU 加载版面模型时，Transformers 并行读取 safetensors 权重发生死锁
+os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
+
 
 def _int(key: str, default: int) -> int:
     """从环境读整数"""
@@ -120,7 +123,7 @@ CHUNK_SIZE = _int("CHUNK_SIZE", 1000)
 CHUNK_OVERLAP = _int("CHUNK_OVERLAP", 0)
 
 # 导入任务并发和排队上限
-MAX_WORKERS = _int("MAX_WORKERS", 5)
+MAX_WORKERS = _int("MAX_WORKERS", 2)
 MAX_WAITING_TASKS = _int("MAX_WAITING_TASKS", 10)
 
 # 产品名识别输入范围

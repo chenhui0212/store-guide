@@ -1,5 +1,5 @@
 import {showChat} from "./chat.js?v=6";
-import {showIngestion, stopIngestionPreview} from "./upload.js?v=5";
+import {showIngestion, stopIngestionPreview} from "./upload.js?v=10";
 
 const tabList = document.querySelector(".workspace-tabs");
 const tabs = [...tabList.querySelectorAll(".workspace-tab")];

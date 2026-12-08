@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Store Guide</title>
-  <link rel="stylesheet" href="/workspace.css?v=6">
-  <script type="module" src="/workspace.js?v=5"></script>
+  <link rel="stylesheet" href="/workspace.css?v=11">
+  <script type="module" src="/workspace.js?v=10"></script>
 </head>
 <body>
   <main>
@@ -105,7 +105,10 @@
 
         <p id="tasks-empty">上传文件后，可在此跟进导入任务。</p>
         <section id="tasks" aria-labelledby="tasks-heading" hidden>
-          <h2 id="tasks-heading">导入任务</h2>
+          <div class="task-section-header">
+            <h2 id="tasks-heading">导入任务</h2>
+            <button type="button" class="secondary" id="clear-completed-tasks" disabled>清理已完成</button>
+          </div>
           <div id="task-list"></div>
         </section>
       </section>
@@ -137,13 +140,10 @@
         <h3 class="task-name"></h3>
         <span class="task-status" role="status">排队中</span>
       </header>
-      <div class="task-workflow" hidden>
-        <div class="flow-diagram">
-          <svg class="flow-lines" aria-hidden="true"></svg>
-          <ol class="flow-steps" aria-label="当前任务的导入步骤"></ol>
-        </div>
+      <div class="task-timeline" role="region" tabindex="0" hidden>
+        <ol class="task-steps"></ol>
       </div>
-      <p class="task-message" role="status" hidden></p>
+      <p class="task-message" role="status" tabindex="0" hidden></p>
     </article>
   </template>
 </body>
