@@ -110,22 +110,41 @@ function turnsPath(id) {
 
 function addReplyProgress(turn) {
   const bubble = document.createElement("div");
-  bubble.className = "bubble answer reply-progress";
+  bubble.className = "bubble answer";
+  const preview = document.createElement("div");
+  preview.className = "reply-preview";
+  preview.hidden = true;
+  const indicator = document.createElement("div");
+  indicator.className = "reply-progress";
   const label = document.createElement("span");
   label.textContent = "正在提交问题";
   const dots = document.createElement("span");
   dots.className = "reply-dots";
   dots.setAttribute("aria-hidden", "true");
   dots.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
-  bubble.append(label, dots);
+  indicator.append(label, dots);
+  bubble.append(preview, indicator);
   turn.append(bubble);
-  return label;
+  return {label, preview, indicator};
 }
 
-function waitForTask(taskId, label) {
+function answerPreviewText(answer) {
+  const text = answer.replace(/\[\[IMAGE_\d+]]/g, "");
+  const start = text.lastIndexOf("[[");
+  if (start >= 0) {
+    const suffix = text.slice(start);
+    if ("[[IMAGE_".startsWith(suffix) || /^\[\[IMAGE_\d*]?$/.test(suffix)) {
+      return text.slice(0, start);
+    }
+  }
+  return text.endsWith("[") ? text.slice(0, -1) : text;
+}
+
+function waitForTask(taskId, {label, preview, indicator}) {
   return new Promise((resolve, reject) => {
     const url = "/api/v1/query/tasks/" + encodeURIComponent(taskId);
     const source = new EventSource(url);
+    let answer = "";
     let reconnectTimer;
 
     function finish(callback, value) {
@@ -137,6 +156,7 @@ function waitForTask(taskId, label) {
     source.onopen = () => {
       clearTimeout(reconnectTimer);
       reconnectTimer = undefined;
+      indicator.hidden = !preview.hidden;
     };
     source.onerror = () => {
       const error = new Error("进度连接已断开，请重试。");
@@ -145,6 +165,7 @@ function waitForTask(taskId, label) {
         return;
       }
       label.textContent = "正在重新连接进度";
+      indicator.hidden = false;
       reconnectTimer ??= setTimeout(() => finish(reject, error), 30000);
     };
     source.addEventListener("status", (event) => {
@@ -157,6 +178,20 @@ function waitForTask(taskId, label) {
         }
       } catch {
         finish(reject, new Error("无法读取查询进度，请重试。"));
+      }
+    });
+    source.addEventListener("answer_preview", (event) => {
+      try {
+        const {text, append} = JSON.parse(event.data);
+        answer = append ? answer + text : text;
+        const visibleText = answerPreviewText(answer);
+        if (!visibleText.trim()) return;
+        preview.textContent = visibleText;
+        preview.hidden = false;
+        indicator.hidden = true;
+        transcript.scrollTop = transcript.scrollHeight;
+      } catch {
+        finish(reject, new Error("无法读取回答预览，请重试。"));
       }
     });
   });
@@ -211,7 +246,7 @@ composer.addEventListener("submit", (event) => {
   if (!question) return;
   runAction(async () => {
     const pending = turnElement({question});
-    const progress = addReplyProgress(pending);
+    const reply = addReplyProgress(pending);
     turns.append(pending);
     emptyChat.hidden = true;
     questionInput.value = "";
@@ -229,8 +264,8 @@ composer.addEventListener("submit", (event) => {
         retryTask = {question, task_id};
       }
 
-      progress.textContent = "等待处理";
-      const result = await waitForTask(retryTask.task_id, progress);
+      reply.label.textContent = "等待处理";
+      const result = await waitForTask(retryTask.task_id, reply);
       retryTask = null;
       if (result.status === "failed") throw new Error(result.message);
       turn = result.turn;

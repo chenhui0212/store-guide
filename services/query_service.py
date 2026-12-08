@@ -5,7 +5,7 @@ from fastapi import BackgroundTasks
 
 from core.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
-from core.graphs.query.events import QueryProgress
+from core.graphs.query.events import QueryAnswerDelta, QueryProgress
 from core.graphs.query.graph import build_query_graph
 from core.graphs.query.state import QueryState
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
@@ -53,8 +53,11 @@ class QueryService:
                 if is_first_turn:
                     self._store.create_session(user_id, session_id)
 
-                for progress in self._graph.stream(state, stream_mode="custom"):
-                    query_task_store.update(key, progress)
+                for event in self._graph.stream(state, stream_mode="custom"):
+                    if isinstance(event, QueryAnswerDelta):
+                        query_task_store.append_answer(key, event.text)
+                    else:
+                        query_task_store.update(key, event)
 
                 completion = QueryProgress("succeeded", "执行完成")
         except ServiceError as error:

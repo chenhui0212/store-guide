@@ -4,7 +4,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.exceptions import LLMError
-from core.graphs.query.events import report_query_progress
+from core.graphs.query.events import report_answer_delta, report_query_progress
 from core.graphs.query.state import ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
@@ -50,8 +50,9 @@ def _clarify_items(matches: list[ItemMatch]) -> str:
 def _answer_from_references(state: QueryState) -> str:
     item_names = [match["confirmed"] for match in state["item_matches"]]
     references, images = _build_references(state["reranked_chunks"])
+    answer_parts: list[str] = []
     try:
-        result = chat_llm.invoke([
+        for chunk in chat_llm.stream([
             SystemMessage(ANSWER_SYSTEM_PROMPT),
             HumanMessage(ANSWER_USER_PROMPT.format(
                 item_names="、".join(item_names),
@@ -59,11 +60,15 @@ def _answer_from_references(state: QueryState) -> str:
                 references=references,
                 question=state["resolved_question"],
             )),
-        ])
+        ]):
+            text = chunk.text
+            if text:
+                answer_parts.append(text)
+                report_answer_delta(text)
     except Exception as error:
         raise LLMError(f"生成答案失败: {error}", node_name="generate_answer") from error
 
-    return _render_images(result.text, images)
+    return _render_images("".join(answer_parts), images)
 
 
 def _save_chat_messages(answer: str, state: QueryState):

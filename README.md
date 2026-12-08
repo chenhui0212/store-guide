@@ -102,11 +102,11 @@ curl -sS "$API_URL/tasks/$TASK_ID"
 | `GET` | `/sessions` | 列出该浏览器的会话，支持 `limit` 和 `offset` |
 | `GET` | `/sessions/{session_id}/turns` | 读取问答记录，用 `next_before_id` 请求更早的记录 |
 | `POST` | `/sessions/{session_id}/turns` | 在已有会话中提交问题，返回 `task_id` |
-| `GET` | `/tasks/{task_id}` | 用任务编号订阅排队、运行、成功和失败状态 |
+| `GET` | `/tasks/{task_id}` | 用任务编号订阅执行状态与答案预览 |
 
 提问时请求体只需提供 `question`。后端生成 `task_id` 并返回，随后由 FastAPI 的 `BackgroundTasks` 执行查询。前端使用返回的编号订阅或重连状态流。状态流以 `status` 事件推送 JSON，包含 `code`、`message`、`task_id` 和 `status`。成功事件包含完整的 `turn`，其中的 `session_id` 用于追问。成功或失败后服务端结束事件流。
 
-查询节点通过 LangGraph 的自定义事件更新进度。生成答案节点保存问答后发出完成事件，状态接口从任务记录获取 `session_id`，再从 PostgreSQL 读取并返回答案。
+查询节点通过 LangGraph 自定义事件更新进度。模型片段到达后，SSE 用 `answer_preview` 事件推送正文。载荷包含 `text` 和 `append`，每次连接的首个预览替换当前文本，后续预览追加正文。查询图保存答案并执行完成后，成功状态携带含 Markdown 和图片的最终 `turn`，前端用它替换预览。
 
 任务状态由当前进程维护，部署问答服务时使用单个 Uvicorn worker。任务状态过期或服务重启后，已保存的答案仍可从历史会话读取。
 

@@ -13,9 +13,22 @@ class QueryProgress:
     code: str = "success"
 
 
+@dataclass(frozen=True, slots=True)
+class QueryAnswerDelta:
+    text: str
+
+
 def report_query_progress(status: QueryStatus, message: str) -> None:
+    _emit(QueryProgress(status, message))
+
+
+def report_answer_delta(text: str) -> None:
+    _emit(QueryAnswerDelta(text))
+
+
+def _emit(event: QueryProgress | QueryAnswerDelta) -> None:
     try:
         writer = get_stream_writer()
     except (RuntimeError, KeyError):
         return
-    writer(QueryProgress(status, message))
+    writer(event)

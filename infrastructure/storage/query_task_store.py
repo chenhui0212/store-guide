@@ -1,3 +1,5 @@
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from threading import Lock
 from time import monotonic
@@ -13,12 +15,14 @@ _RETENTION_SECONDS = 900
 class _Task:
     session_id: UUID
     progress: QueryProgress
+    answer_preview: str = ""
     expires_at: float | None = None
 
 
 class InMemoryQueryTaskStore:
     def __init__(self) -> None:
         self._tasks: dict[QueryTaskKey, _Task] = {}
+        self._subscribers: dict[QueryTaskKey, set[Callable[[], None]]] = {}
         self._lock = Lock()
 
     def register(self, key: QueryTaskKey, session_id: UUID) -> None:
@@ -40,12 +44,42 @@ class InMemoryQueryTaskStore:
                 return None
             return task
 
+    @contextmanager
+    def subscribe(self, key: QueryTaskKey, notify: Callable[[], None]) -> Iterator[None]:
+        with self._lock:
+            self._subscribers.setdefault(key, set()).add(notify)
+        try:
+            yield
+        finally:
+            with self._lock:
+                subscribers = self._subscribers[key]
+                subscribers.remove(notify)
+                if not subscribers:
+                    del self._subscribers[key]
+
     def update(self, key: QueryTaskKey, progress: QueryProgress) -> None:
         expires_at = monotonic() + _RETENTION_SECONDS if progress.status in {"succeeded", "failed"} else None
         with self._lock:
             task = self._tasks.get(key)
             if task is not None and task.expires_at is None:
-                self._tasks[key] = replace(task, progress=progress, expires_at=expires_at)
+                updated = replace(
+                    task,
+                    progress=progress,
+                    expires_at=expires_at,
+                    answer_preview=task.answer_preview if expires_at is None else "",
+                )
+                self._set_task(key, updated)
+
+    def append_answer(self, key: QueryTaskKey, text: str) -> None:
+        with self._lock:
+            task = self._tasks.get(key)
+            if task is not None and task.expires_at is None:
+                self._set_task(key, replace(task, answer_preview=task.answer_preview + text))
+
+    def _set_task(self, key: QueryTaskKey, task: _Task) -> None:
+        self._tasks[key] = task
+        for notify in self._subscribers.get(key, ()):
+            notify()
 
 
 query_task_store = InMemoryQueryTaskStore()

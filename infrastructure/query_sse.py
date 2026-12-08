@@ -1,6 +1,6 @@
-from asyncio import sleep
+import json
+from asyncio import Event, get_running_loop, wait_for
 from collections.abc import AsyncIterator
-from time import monotonic
 from uuid import UUID
 
 from fastapi.responses import StreamingResponse
@@ -24,26 +24,49 @@ def stream_query_status(user_id: UUID, task_id: UUID) -> StreamingResponse:
 
 async def _status_events(key: QueryTaskKey) -> AsyncIterator[str]:
     _, task_id = key
-    previous = None
-    last_sent = monotonic()
-    while True:
-        task = query_task_store.get(key)
-        if task is None or task.progress is not previous:
+    previous_progress = None
+    previous_preview = ""
+    loop = get_running_loop()
+    changed = Event()
+
+    def notify() -> None:
+        try:
+            loop.call_soon_threadsafe(changed.set)
+        except RuntimeError:
+            # 客户端所在的事件循环已经关闭
+            pass
+
+    with query_task_store.subscribe(key, notify):
+        while True:
+            # 先清除通知，再读取快照，避免漏掉读取期间的更新。
+            changed.clear()
+            task = query_task_store.get(key)
             if task is None:
                 status = QueryTaskStatus(
                     task_id=task_id, status="failed", code="query_task_not_found", message="查询任务不存在或状态已过期",
                 )
-            else:
-                status = await _read_status(key, task.session_id, task.progress)
-                previous = task.progress
-            yield f"event: status\ndata: {status.model_dump_json(exclude_none=True)}\n\n"
-            if status.status in {"succeeded", "failed"}:
+                yield f"event: status\ndata: {status.model_dump_json(exclude_none=True)}\n\n"
                 return
-            last_sent = monotonic()
-        elif monotonic() - last_sent >= 15:
-            yield ": keep-alive\n\n"
-            last_sent = monotonic()
-        await sleep(0.2)
+
+            if task.progress is not previous_progress:
+                status = await _read_status(key, task.session_id, task.progress)
+                previous_progress = task.progress
+                yield f"event: status\ndata: {status.model_dump_json(exclude_none=True)}\n\n"
+                if status.status in {"succeeded", "failed"}:
+                    return
+
+            if task.answer_preview != previous_preview:
+                data = json.dumps({
+                    "text": task.answer_preview[len(previous_preview):],
+                    "append": bool(previous_preview),
+                }, ensure_ascii=False)
+                previous_preview = task.answer_preview
+                yield f"event: answer_preview\ndata: {data}\n\n"
+
+            try:
+                await wait_for(changed.wait(), timeout=15)
+            except TimeoutError:
+                yield ": keep-alive\n\n"
 
 
 async def _read_status(key: QueryTaskKey, session_id: UUID, progress: QueryProgress) -> QueryTaskStatus:
