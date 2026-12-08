@@ -15,6 +15,10 @@ class AskRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
+class RenameSessionRequest(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
 class SessionInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

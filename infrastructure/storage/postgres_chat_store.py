@@ -78,6 +78,27 @@ class PostgresChatStore:
                 SELECT 1 FROM chat_sessions WHERE user_id = %s AND session_id = %s
                 """, (user_id, session_id)).fetchone() is not None
 
+    def rename_session(self, user_id: UUID, session_id: UUID, title: str) -> None:
+        with self._connect() as conn:
+            updated = conn.execute("""
+                UPDATE chat_sessions SET title = %s WHERE session_id = %s AND user_id = %s
+                """, (title, session_id, user_id))
+            if updated.rowcount == 0:
+                raise ServiceError("chat_session_not_found", "会话不存在")
+
+    def delete_session(self, user_id: UUID, session_id: UUID) -> None:
+        with self._connect() as conn:
+            conn.execute("""
+                DELETE FROM chat_turns AS turn USING chat_sessions AS session
+                WHERE turn.session_id = session.session_id
+                    AND session.session_id = %s AND session.user_id = %s
+                """, (session_id, user_id))
+            deleted = conn.execute("""
+                DELETE FROM chat_sessions WHERE session_id = %s AND user_id = %s
+                """, (session_id, user_id))
+            if deleted.rowcount == 0:
+                raise ServiceError("chat_session_not_found", "会话不存在")
+
     def list_turns(
         self, session_id: UUID, *, user_id: UUID, limit: int, before_id: int | None = None,
     ) -> list[ChatTurn]:

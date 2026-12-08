@@ -11,7 +11,11 @@ const composer = document.querySelector("#composer");
 const questionInput = document.querySelector("#question");
 const send = document.querySelector("#send");
 const statusMessage = document.querySelector("#status");
-const dateFormat = new Intl.DateTimeFormat("zh-CN", {dateStyle: "medium", timeStyle: "short"});
+const sessionActions = document.querySelector("#session-actions-template");
+const renameDialog = document.querySelector("#rename-dialog");
+const renameForm = document.querySelector("#rename-form");
+const renameInput = document.querySelector("#rename-title");
+const renameStatus = document.querySelector("#rename-status");
 
 let sessions = [];
 let hasMoreSessions = false;
@@ -29,21 +33,21 @@ async function request(path, options) {
   return data;
 }
 
-function showStatus(message, error = false) {
-  statusMessage.textContent = message;
-  statusMessage.toggleAttribute("data-error", error);
+function showStatus(message, error = false, target = statusMessage) {
+  target.textContent = message;
+  target.toggleAttribute("data-error", error);
 }
 
-async function runAction(action, message = "") {
+async function runAction(action, message = "", target = statusMessage) {
   if (busy) return;
   busy = true;
-  showStatus(message);
+  showStatus(message, false, target);
   setDisabled(true);
   try {
     await action();
-    showStatus("");
+    showStatus("", false, target);
   } catch (error) {
-    showStatus(error.message || "操作失败，请重试。", true);
+    showStatus(error.message || "操作失败，请重试。", true, target);
   } finally {
     busy = false;
     setDisabled(false);
@@ -51,15 +55,46 @@ async function runAction(action, message = "") {
 }
 
 function setDisabled(disabled) {
-  for (const control of [newSession, moreSessions, older, questionInput, send, ...sessionsList.querySelectorAll("button")]) {
+  const controls = [newSession, moreSessions, older, questionInput, send, ...renameForm.elements];
+  for (const control of [...controls, ...sessionsList.querySelectorAll("button")]) {
     control.disabled = disabled;
   }
+}
+
+function createSessionActions(session, name) {
+  const actions = sessionActions.content.cloneNode(true);
+  const trigger = actions.querySelector(".session-more");
+  const menu = actions.querySelector(".session-menu");
+  trigger.id = "session-actions-" + session.session_id;
+  trigger.disabled = busy;
+  trigger.setAttribute("aria-label", `会话操作「${name}」`);
+  trigger.popoverTargetElement = menu;
+
+  menu.addEventListener("beforetoggle", (event) => {
+    if (event.newState !== "open") return;
+    const bounds = trigger.getBoundingClientRect();
+    const right = Math.max(8, document.documentElement.clientWidth - bounds.right);
+    const spaceBelow = window.innerHeight - bounds.bottom;
+    menu.style.inset = spaceBelow >= 96
+      ? `${bounds.bottom + 5}px ${right}px auto auto`
+      : `auto ${right}px ${window.innerHeight - bounds.top + 5}px auto`;
+  });
+  menu.querySelector(".session-rename").addEventListener("click", () => {
+    menu.hidePopover();
+    openRenameDialog(session);
+  });
+  menu.querySelector(".session-delete").addEventListener("click", () => {
+    menu.hidePopover();
+    deleteSession(session);
+  });
+  return actions;
 }
 
 function renderSessions() {
   sessionsList.replaceChildren();
   for (const session of sessions) {
     const item = document.createElement("li");
+    item.className = "session-row";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "session";
@@ -70,11 +105,9 @@ function renderSessions() {
     const name = document.createElement("span");
     name.className = "session-name";
     name.textContent = session.title || "新会话";
-    const date = document.createElement("time");
-    date.dateTime = session.updated_at;
-    date.textContent = dateFormat.format(new Date(session.updated_at));
-    button.append(name, date);
-    item.append(button);
+    button.append(name);
+
+    item.append(button, createSessionActions(session, name.textContent));
     sessionsList.append(item);
   }
   emptySessions.hidden = sessions.length > 0;
@@ -104,8 +137,12 @@ function turnElement(turn) {
   return element;
 }
 
+function sessionPath(id) {
+  return "/sessions/" + encodeURIComponent(id);
+}
+
 function turnsPath(id) {
-  return "/sessions/" + encodeURIComponent(id) + "/turns";
+  return sessionPath(id) + "/turns";
 }
 
 function addReplyProgress(turn) {
@@ -217,7 +254,7 @@ async function openSession(id) {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
-newSession.addEventListener("click", () => {
+function resetConversation() {
   setActiveSession(null);
   turns.replaceChildren();
   beforeId = null;
@@ -225,6 +262,73 @@ newSession.addEventListener("click", () => {
   emptyChat.hidden = false;
   retryTask = null;
   questionInput.value = "";
+}
+
+function openRenameDialog(session) {
+  renameForm.dataset.sessionId = session.session_id;
+  renameInput.value = session.title || "";
+  showStatus("", false, renameStatus);
+  renameDialog.showModal();
+  renameInput.select();
+}
+
+renameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const newTitle = renameInput.value.trim();
+  if (!newTitle) {
+    renameInput.value = "";
+    renameInput.reportValidity();
+    return;
+  }
+
+  const id = renameForm.dataset.sessionId;
+  await runAction(async () => {
+    await request(sessionPath(id), {
+      method: "PATCH",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({title: newTitle}),
+    });
+    const session = sessions.find((entry) => entry.session_id === id);
+    if (session) session.title = newTitle;
+    if (id === sessionId) title.textContent = newTitle;
+    renameDialog.close();
+    renderSessions();
+  }, "正在保存…", renameStatus);
+  if (renameDialog.open) renameInput.focus();
+  else document.getElementById("session-actions-" + id)?.focus();
+});
+
+document.querySelector("#cancel-rename").addEventListener("click", () => renameDialog.close());
+renameDialog.addEventListener("cancel", (event) => {
+  if (busy) event.preventDefault();
+});
+
+function closeSessionMenu() {
+  sessionsList.querySelector(".session-menu:popover-open")?.hidePopover();
+}
+
+sessionsList.addEventListener("scroll", closeSessionMenu);
+window.addEventListener("scroll", closeSessionMenu);
+window.addEventListener("resize", closeSessionMenu);
+
+async function deleteSession(session) {
+  const name = session.title || "新会话";
+  if (busy || !window.confirm(`删除会话「${name}」及其全部问答记录？此操作无法撤销。`)) return;
+
+  const id = session.session_id;
+  const wasActive = id === sessionId;
+  await runAction(async () => {
+    await request(sessionPath(id), {method: "DELETE"});
+    sessions = sessions.filter((entry) => entry.session_id !== id);
+    if (wasActive) resetConversation();
+    else renderSessions();
+    await loadSessions();
+  }, "正在删除会话…");
+  if (wasActive && sessionId === null) questionInput.focus();
+}
+
+newSession.addEventListener("click", () => {
+  resetConversation();
   showStatus("");
   questionInput.focus();
 });
@@ -239,6 +343,13 @@ older.addEventListener("click", () => runAction(async () => {
   older.hidden = beforeId === null;
   transcript.scrollTop += transcript.scrollHeight - previousHeight;
 }));
+
+questionInput.addEventListener("keydown", (event) => {
+  // 某些浏览器在输入法确认候选字时仅用 229 标记组合输入。
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat && !send.disabled) composer.requestSubmit(send);
+});
 
 composer.addEventListener("submit", (event) => {
   event.preventDefault();

@@ -4,7 +4,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 
 from infrastructure.query_sse import stream_query_status
-from schema.query import AskRequest, QueryTaskAccepted, SessionList, TurnList
+from schema.query import AskRequest, QueryTaskAccepted, RenameSessionRequest, SessionList, TurnList
+from schema.response import ApiResponse
 from services.query_service import QueryService
 
 router = APIRouter(prefix="/api/v1/query")
@@ -54,6 +55,18 @@ def list_sessions(
 ) -> SessionList:
     sessions = service.list_sessions(user_id, limit=limit + 1, offset=offset)
     return SessionList(sessions=sessions[:limit], has_more=len(sessions) > limit)
+
+
+@router.patch("/sessions/{session_id}", response_model=ApiResponse)
+def rename_session(session_id: UUID, body: RenameSessionRequest, user_id: ChatUserId, service: Service) -> ApiResponse:
+    service.rename_session(user_id, session_id, body.title)
+    return ApiResponse(message="会话已重命名")
+
+
+@router.delete("/sessions/{session_id}", response_model=ApiResponse)
+def delete_session(session_id: UUID, user_id: ChatUserId, service: Service) -> ApiResponse:
+    service.delete_session(user_id, session_id)
+    return ApiResponse(message="会话已删除")
 
 
 @router.get("/sessions/{session_id}/turns", response_model=TurnList)

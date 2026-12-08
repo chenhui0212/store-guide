@@ -76,8 +76,18 @@ class InMemoryQueryTaskStore:
             if task is not None and task.expires_at is None:
                 self._set_task(key, replace(task, answer_preview=task.answer_preview + text))
 
+    def remove_session(self, user_id: UUID, session_id: UUID) -> None:
+        with self._lock:
+            keys = [key for key, task in self._tasks.items() if key[0] == user_id and task.session_id == session_id]
+            for key in keys:
+                del self._tasks[key]
+                self._notify_subscribers(key)
+
     def _set_task(self, key: QueryTaskKey, task: _Task) -> None:
         self._tasks[key] = task
+        self._notify_subscribers(key)
+
+    def _notify_subscribers(self, key: QueryTaskKey) -> None:
         for notify in self._subscribers.get(key, ()):
             notify()
 

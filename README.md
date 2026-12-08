@@ -100,6 +100,8 @@ curl -sS "$API_URL/tasks/$TASK_ID"
 | --- | --- | --- |
 | `POST` | `/turns` | 提交首条问题，返回 `task_id`，由后台创建会话并执行查询 |
 | `GET` | `/sessions` | 列出该浏览器的会话，支持 `limit` 和 `offset` |
+| `PATCH` | `/sessions/{session_id}` | 更新当前用户的会话名称，请求体包含 `title` |
+| `DELETE` | `/sessions/{session_id}` | 删除当前用户的会话及其全部问答记录 |
 | `GET` | `/sessions/{session_id}/turns` | 读取问答记录，用 `next_before_id` 请求更早的记录 |
 | `POST` | `/sessions/{session_id}/turns` | 在已有会话中提交问题，返回 `task_id` |
 | `GET` | `/tasks/{task_id}` | 用任务编号订阅执行状态与答案预览 |
@@ -109,6 +111,8 @@ curl -sS "$API_URL/tasks/$TASK_ID"
 查询节点通过 LangGraph 自定义事件更新进度。模型片段到达后，SSE 用 `answer_preview` 事件推送正文。载荷包含 `text` 和 `append`，每次连接的首个预览替换当前文本，后续预览追加正文。查询图保存答案并执行完成后，成功状态携带含 Markdown 和图片的最终 `turn`，前端用它替换预览。
 
 任务状态由当前进程维护，部署问答服务时使用单个 Uvicorn worker。任务状态过期或服务重启后，已保存的答案仍可从历史会话读取。
+
+删除会话时，PostgreSQL 在同一事务中删除会话和对应的问答记录。会话正在生成回复时返回 `query_in_progress`，待生成结束后可重试。
 
 ## 相关文档
 

@@ -23,6 +23,15 @@ class QueryService:
     def list_sessions(self, user_id: UUID, *, limit: int, offset: int) -> list[ChatSession]:
         return self._store.list_sessions(user_id, limit=limit, offset=offset)
 
+    def rename_session(self, user_id: UUID, session_id: UUID, title: str) -> None:
+        self._store.rename_session(user_id, session_id, title)
+
+    def delete_session(self, user_id: UUID, session_id: UUID) -> None:
+        self._require_session(user_id, session_id)
+        with self._store.lock_session(session_id):
+            self._store.delete_session(user_id, session_id)
+            query_task_store.remove_session(user_id, session_id)
+
     def list_turns(
             self, user_id: UUID, session_id: UUID, *, limit: int, before_id: int | None,
     ) -> list[ChatTurn]:
@@ -52,6 +61,9 @@ class QueryService:
             with self._store.lock_session(session_id):
                 if is_first_turn:
                     self._store.create_session(user_id, session_id)
+                else:
+                    # 追问排队期间，会话可能已被删除
+                    self._require_session(user_id, session_id)
 
                 for event in self._graph.stream(state, stream_mode="custom"):
                     if isinstance(event, QueryAnswerDelta):
