@@ -15,9 +15,14 @@ const taskStorageKey = 'store-guide.ingestion.tasks';
 const taskRecords = new WeakMap();
 const flowViews = new WeakMap();
 const nodeLabels = new Map();
+const svgNamespace = 'http://www.w3.org/2000/svg';
 const verticalFlow = window.matchMedia('(max-width: 900px)');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const previewStepMs = 3000;
+const previewPauseMs = 3000;
 let flowDefinition;
 let initialized = false;
+let previewTimer;
 
 const statusLabels = {
   queued: '排队中',
@@ -46,32 +51,23 @@ function groupFlowNodes(edges) {
 }
 
 function drawFlowEdges(diagram) {
-  const { edges, markers } = flowViews.get(diagram);
+  const {edges, nodes, svg} = flowViews.get(diagram);
   const bounds = diagram.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
 
-  const canvas = diagram.querySelector('.flow-lines');
-  const scale = window.devicePixelRatio || 1;
-  canvas.width = Math.round(bounds.width * scale);
-  canvas.height = Math.round(bounds.height * scale);
-  const context = canvas.getContext('2d');
-  context.scale(scale, scale);
-  context.strokeStyle = '#aabfc9';
-  context.lineWidth = 1.5;
-  const points = new Map([...markers].map(([id, marker]) => {
-    const rect = marker.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${bounds.width} ${bounds.height}`);
+  const points = new Map([...nodes].map(([id, step]) => {
+    const rect = step.firstElementChild.getBoundingClientRect();
     return [id, {x: rect.left - bounds.left + rect.width / 2, y: rect.top - bounds.top + rect.height / 2}];
   }));
 
-  for (const { source, target } of edges) {
+  for (const {source, target, element} of edges) {
     const from = points.get(source);
     const to = points.get(target);
     const dx = verticalFlow.matches ? 0 : (to.x - from.x) / 2;
     const dy = verticalFlow.matches ? (to.y - from.y) / 2 : 0;
-    context.beginPath();
-    context.moveTo(from.x, from.y);
-    context.bezierCurveTo(from.x + dx, from.y + dy, to.x - dx, to.y - dy, to.x, to.y);
-    context.stroke();
+    const curve = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y + dy} ${to.x - dx} ${to.y - dy} ${to.x} ${to.y}`;
+    for (const path of element.children) path.setAttribute('d', curve);
   }
 }
 
@@ -91,7 +87,7 @@ function mountFlow(diagram) {
   diagram.style.setProperty('--flow-columns', Math.max(1, columns.length));
   diagram.style.setProperty('--flow-rows', lanes * 2 - 1);
 
-  const markers = new Map();
+  const nodes = new Map();
   const steps = columns.flatMap((column, index) => column.map((id, lane) => {
     let step = upload;
     if (id !== uploadKey) {
@@ -113,25 +109,44 @@ function mountFlow(diagram) {
     }
     step.style.setProperty('--step-column', index + 1);
     step.style.setProperty('--step-row', lanes - column.length + lane * 2 + 1);
-    markers.set(id, step.firstElementChild);
+    nodes.set(id, step);
     return step;
   }));
   diagram.querySelector('.flow-steps').replaceChildren(...steps);
-  flowViews.set(diagram, {edges, markers});
+
+  const svg = diagram.querySelector('.flow-lines');
+  const edgeViews = edges.map(({source, target}) => {
+    const element = document.createElementNS(svgNamespace, 'g');
+    element.classList.add('flow-edge');
+    const line = document.createElementNS(svgNamespace, 'path');
+    line.classList.add('flow-edge-line');
+    element.append(line);
+    if (upload) {
+      const signal = document.createElementNS(svgNamespace, 'path');
+      signal.classList.add('flow-edge-signal');
+      signal.setAttribute('pathLength', '1');
+      element.append(signal);
+    }
+    return {source, target, element};
+  });
+  svg.replaceChildren(...edgeViews.map(edge => edge.element));
+  flowViews.set(diagram, {columns, edges: edgeViews, nodes, svg});
   flowResizeObserver.observe(diagram);
 }
 
 function renderFlow(diagram, task) {
+  const flow = flowViews.get(diagram);
+  if (!flow) return;
+
   const completed = new Map();
   for (const node of task?.completed_nodes ?? []) {
     completed.set(node.name, (completed.get(node.name) ?? 0) + node.duration_seconds);
   }
-  for (const step of diagram.querySelector('.flow-steps').children) {
-    const id = step.dataset.node;
+  for (const [id, step] of flow.nodes) {
     let state = 'pending';
     if (completed.has(id)) {
       state = 'done';
-    } else if (id && task?.stage === id) {
+    } else if (id === task?.stage) {
       state = task.status === 'failed' ? 'failed' : 'running';
     }
     const duration = step.querySelector('.flow-duration');
@@ -147,6 +162,49 @@ function renderFlow(diagram, task) {
     step.setAttribute('aria-label', [label, flowStates[state], time].filter(Boolean).join('，'));
   }
 }
+
+function renderReferenceStep(flow, currentColumn) {
+  for (const [index, column] of flow.columns.entries()) {
+    let state = 'pending';
+    if (index < currentColumn) state = 'done';
+    if (index === currentColumn) state = 'running';
+    for (const id of column) flow.nodes.get(id).dataset.state = state;
+  }
+  for (const {source, target, element} of flow.edges) {
+    const sourceState = flow.nodes.get(source).dataset.state;
+    element.dataset.state = sourceState === 'done' ? flow.nodes.get(target).dataset.state : 'pending';
+  }
+}
+
+export function stopIngestionPreview() {
+  window.clearTimeout(previewTimer);
+}
+
+function playReferenceFlow() {
+  stopIngestionPreview();
+  const flow = flowViews.get(referenceFlow);
+  if (!flow) return;
+  if (reducedMotion.matches || referenceFlow.closest('[hidden]')) {
+    renderReferenceStep(flow, -1);
+    return;
+  }
+
+  referenceFlow.style.setProperty('--flow-preview-step', `${previewStepMs}ms`);
+  let column = 0;
+  function advance() {
+    renderReferenceStep(flow, column);
+    if (column === flow.columns.length) {
+      previewTimer = window.setTimeout(playReferenceFlow, previewPauseMs);
+      return;
+    }
+
+    column += 1;
+    previewTimer = window.setTimeout(advance, previewStepMs);
+  }
+  advance();
+}
+
+reducedMotion.addEventListener('change', playReferenceFlow);
 
 function mountTaskFlow(card) {
   if (!flowDefinition?.columns.length) return;
@@ -165,7 +223,7 @@ async function loadFlow() {
     for (const node of graph.nodes) nodeLabels.set(node.id, node.label);
     flowDefinition = {columns: groupFlowNodes(graph.edges), edges: graph.edges};
     mountFlow(referenceFlow);
-    renderFlow(referenceFlow);
+    playReferenceFlow();
     for (const card of taskList.children) mountTaskFlow(card);
     flowMessage.hidden = true;
   } catch {
@@ -364,7 +422,10 @@ form.addEventListener('submit', async event => {
 });
 
 export function showIngestion() {
-  if (initialized) return;
+  if (initialized) {
+    playReferenceFlow();
+    return;
+  }
 
   initialized = true;
   restoreTasks();

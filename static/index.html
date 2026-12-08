@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Store Guide</title>
-  <link rel="stylesheet" href="/workspace.css?v=2">
-  <script type="module" src="/workspace.js?v=1"></script>
+  <link rel="stylesheet" href="/workspace.css?v=6">
+  <script type="module" src="/workspace.js?v=5"></script>
 </head>
 <body>
   <main>
@@ -91,8 +91,8 @@
               <h3 id="workflow-heading" class="section-heading">导入流程</h3>
               <p id="flow-message" role="status">正在加载导入流程…</p>
               <div id="reference-flow" class="flow-diagram">
-                <canvas class="flow-lines" aria-hidden="true"></canvas>
-                <ol class="flow-steps" aria-label="导入流程步骤">
+                <svg class="flow-lines" aria-hidden="true"></svg>
+                <ol class="flow-steps" aria-label="导入流程示意">
                   <li class="flow-step" data-upload-step data-state="pending">
                     <span class="flow-dot" aria-hidden="true"></span>
                     <span class="flow-label">上传文件</span>
@@ -139,7 +139,7 @@
       </header>
       <div class="task-workflow" hidden>
         <div class="flow-diagram">
-          <canvas class="flow-lines" aria-hidden="true"></canvas>
+          <svg class="flow-lines" aria-hidden="true"></svg>
           <ol class="flow-steps" aria-label="当前任务的导入步骤"></ol>
         </div>
       </div>

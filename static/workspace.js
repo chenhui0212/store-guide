@@ -1,5 +1,5 @@
 import {showChat} from "./chat.js?v=6";
-import {showIngestion} from "./upload.js?v=1";
+import {showIngestion, stopIngestionPreview} from "./upload.js?v=5";
 
 const tabList = document.querySelector(".workspace-tabs");
 const tabs = [...tabList.querySelectorAll(".workspace-tab")];
@@ -7,6 +7,7 @@ const sessionSidebar = document.querySelector("#session-sidebar");
 const compactTabs = window.matchMedia("(max-width: 680px)");
 
 function openTab(tab) {
+  const wasHidden = document.getElementById(tab.getAttribute("aria-controls")).hidden;
   for (const candidate of tabs) {
     const selected = candidate === tab;
     candidate.setAttribute("aria-selected", String(selected));
@@ -21,8 +22,12 @@ function openTab(tab) {
   else url.searchParams.delete("view");
   if (url.href !== window.location.href) window.history.replaceState(null, "", url);
 
-  if (isIngestion) showIngestion();
-  else showChat();
+  if (isIngestion) {
+    if (wasHidden) showIngestion();
+  } else {
+    stopIngestionPreview();
+    showChat();
+  }
 }
 
 function updateTabOrientation() {

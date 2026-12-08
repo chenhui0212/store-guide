@@ -338,6 +338,11 @@ button:disabled { cursor: default; opacity: .6; }
   height: 100%;
   pointer-events: none;
 }
+.flow-edge-line, .flow-edge-signal { fill: none; stroke-linecap: round; }
+.flow-edge-line { stroke: #aabfc9; stroke-width: 1.5; }
+#reference-flow .flow-edge[data-state="done"] .flow-edge-line { stroke: #8bc2a9; stroke-width: 2; }
+#reference-flow .flow-edge[data-state="running"] .flow-edge-line { stroke: #8bbacb; stroke-width: 2; }
+.flow-edge-signal { visibility: hidden; }
 
 #flow-message { margin: 8px 0 0; color: #526974; font-size: .875rem; }
 
@@ -367,6 +372,7 @@ button:disabled { cursor: default; opacity: .6; }
 }
 
 .flow-dot {
+  position: relative;
   z-index: 1;
   display: grid;
   width: 30px;
@@ -396,6 +402,46 @@ button:disabled { cursor: default; opacity: .6; }
 .flow-step[data-state="failed"] { color: #942f24; }
 .flow-step[data-state="failed"] .flow-dot { border-color: #e7b9ae; background: #fdf0ec; color: #942f24; }
 .flow-step[data-state="failed"] .flow-dot::before { width: auto; height: auto; border: 0; content: '!'; font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #reference-flow { --flow-preview-pulse: calc(var(--flow-preview-step) / 2); }
+  #reference-flow .flow-step { transition: color .55s ease; }
+  #reference-flow .flow-step[data-state="running"] { font-weight: inherit; }
+  #reference-flow .flow-edge-line { transition: stroke .55s ease, stroke-width .55s ease; }
+  #reference-flow .flow-dot { transition: background-color .55s ease, border-color .55s ease, color .55s ease; }
+
+  #reference-flow .flow-edge[data-state="running"] .flow-edge-signal {
+    visibility: visible;
+    stroke: #23849b;
+    stroke-width: 2.5;
+    stroke-dasharray: .18 1;
+    animation: flow-transfer var(--flow-preview-pulse) ease-in-out 2 both;
+  }
+  #reference-flow .flow-step[data-state="running"] .flow-dot::after {
+    position: absolute;
+    inset: -4px;
+    border: 1px solid #70a8bf;
+    border-radius: 50%;
+    animation: flow-node-pulse var(--flow-preview-pulse) ease-in-out 2 both;
+    content: '';
+  }
+  #reference-flow .flow-step[data-state="done"] .flow-dot::before { animation: flow-check .44s ease-out; }
+
+  @keyframes flow-transfer {
+    from { opacity: 0; stroke-dashoffset: .18; }
+    22%, 72% { opacity: 1; }
+    to { opacity: 0; stroke-dashoffset: -1; }
+  }
+  @keyframes flow-node-pulse {
+    from { opacity: 0; transform: scale(.9); }
+    30% { opacity: .7; }
+    to { opacity: 0; transform: scale(1.2); }
+  }
+  @keyframes flow-check {
+    from { opacity: 0; transform: translateY(-1px) rotate(-45deg) scale(.75); }
+    to { opacity: 1; transform: translateY(-1px) rotate(-45deg); }
+  }
+}
 
 .flow-label, .flow-duration { display: block; }
 .flow-duration {
