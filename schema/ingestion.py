@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from core.ingestion_task import IngestionStatus
+from infrastructure.schema.ingestion_task import IngestionStatus
 from schema.response import ApiResponse
 
 
@@ -21,6 +21,7 @@ class IngestionTaskStatus(ApiResponse):
     task_id: UUID
     status: IngestionStatus
     stage: str | None = None
+    stage_detail: str | None = None
     completed_nodes: list[CompletedIngestionNode] = Field(default_factory=list)
     total_execution_seconds: float = 0.0
 

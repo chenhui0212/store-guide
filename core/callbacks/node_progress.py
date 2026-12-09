@@ -35,7 +35,7 @@ class NodeProgressCallback(BaseCallbackHandler):
             return
 
         self._running_nodes[run_id] = (node_name, perf_counter())
-        task_store.update(self._task_id, stage=node_name)
+        task_store.update(self._task_id, stage=node_name, stage_detail=None)
 
     def on_chain_end(self, outputs: Any, *, run_id: UUID, **kwargs: Any) -> None:
         record = self._running_nodes.pop(run_id, None)

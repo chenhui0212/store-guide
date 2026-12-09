@@ -4,6 +4,7 @@ from typing import Dict
 
 from mineru import parse
 
+from infrastructure.mineru_progress import track_mineru_progress
 from core.exceptions import StateFieldError, ParseDocumentError
 from core.graphs.ingestion.state import IngestionState
 
@@ -34,11 +35,12 @@ def parse_document(state: IngestionState) -> Dict:
     else:
         try:
             logger.info("解析文件: %s", path.name)
-            result = parse(
-                path,
-                tier="flash" if extension == ".docx" else "advanced",
-                image_analysis=False,
-            )
+            with track_mineru_progress(state.get("task_id")):
+                result = parse(
+                    path,
+                    tier="flash" if extension == ".docx" else "advanced",
+                    image_analysis=False,
+                )
             content = result.markdown()
         except Exception as e:
             raise ParseDocumentError(

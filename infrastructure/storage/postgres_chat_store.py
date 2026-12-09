@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import class_row
 
 import core.config as config
-from core.chat_history import ChatSession, ChatTurn
+from infrastructure.schema.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
 
 

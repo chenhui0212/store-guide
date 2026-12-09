@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from core.chat_history import ChatTurn
+from infrastructure.schema.chat_history import ChatTurn
 from core.exceptions import ServiceError
 from core.graphs.query.events import QueryProgress
 from infrastructure.storage.postgres_chat_store import get_chat_history_store

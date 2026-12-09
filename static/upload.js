@@ -242,7 +242,7 @@ function renderTaskTimeline(record) {
   const completed = task.completed_nodes ?? [];
   const steps = completed.map(({name, duration_seconds}) => createTaskStep(name, 'done', `${duration_seconds.toFixed(2)} 秒`));
   if (task.stage && task.stage !== completed.at(-1)?.name) {
-    if (task.status === 'running') steps.push(createTaskStep(task.stage, 'running', '进行中'));
+    if (task.status === 'running') steps.push(createTaskStep(task.stage, 'running', task.stage_detail || '进行中'));
     if (task.status === 'failed') steps.push(createTaskStep(task.stage, 'failed', '失败'));
   }
   timeline.querySelector('.task-steps').replaceChildren(...steps);

@@ -633,6 +633,7 @@ button:disabled { cursor: default; opacity: .6; }
 .task-step[data-state="running"] { --step-color: #23849b; color: #175b73; background: #edf6fa; }
 .task-step[data-state="failed"] { --step-color: #a12525; color: #942f24; background: #fdf0ec; }
 .task-step-detail { font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task-step[data-state="running"] .task-step-detail { white-space: normal; text-align: right; }
 .task-step[data-state="done"] .task-step-detail { color: #526974; }
 
 @media (max-width: 900px) {

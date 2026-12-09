@@ -16,7 +16,7 @@ from core.callbacks.node_logging import NodeLoggingCallback
 from core.callbacks.node_progress import NodeProgressCallback
 from core.exceptions import AppError, ServiceError
 from core.graphs.ingestion.graph import build_ingestion_graph
-from core.ingestion_task import IngestionTask
+from infrastructure.schema.ingestion_task import IngestionTask
 from infrastructure.storage.ingestion_task_store import task_store
 from schema.ingestion import CompletedIngestionNode, IngestionGraph, IngestionTaskStatus
 
@@ -71,6 +71,7 @@ class IngestionService:
             task_id=task_id,
             status=task.status,
             stage=task.stage,
+            stage_detail=task.stage_detail,
             completed_nodes=[
                 CompletedIngestionNode(name=name, duration_seconds=duration)
                 for name, duration in task.completed_nodes
@@ -119,9 +120,9 @@ class IngestionService:
                 )
         except Exception as e:
             logger.exception("导入任务失败: task_id=%s", task_id)
-            failure = {"status": "failed", "failure": ("ingestion_failed", "文档导入失败")}
+            failure = {"status": "failed", "stage_detail": None, "failure": ("ingestion_failed", "文档导入失败")}
             if isinstance(e, AppError):
                 failure["stage"] = e.node_name
             task_store.update(task_id, **failure)
         else:
-            task_store.update(task_id, status="succeeded", stage=None)
+            task_store.update(task_id, status="succeeded", stage=None, stage_detail=None)

@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks
 
-from core.chat_history import ChatSession, ChatTurn
+from infrastructure.schema.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
 from core.graphs.query.events import QueryAnswerDelta, QueryProgress
 from core.graphs.query.graph import build_query_graph
