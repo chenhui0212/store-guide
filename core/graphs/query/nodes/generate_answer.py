@@ -9,11 +9,16 @@ from core.graphs.query.state import ItemMatch, QueryState
 from infrastructure.models.chat import chat_llm
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from prompts.query_prompts import ANSWER_SYSTEM_PROMPT, ANSWER_USER_PROMPT
+from utils.image_utils import HTML_IMAGE_RE, escape_markdown_alt, html_image_attributes
 
 _NO_ITEM_ANSWER = "抱歉，没有找到相关商品。请提供更完整的商品名称。"
 _MARKDOWN_IMAGE_RE = re.compile(
     r"!\[(?P<caption>(?:\\.|[^]\\\r\n])*)]\([ \t]*"
     r"(?P<target><[^<>\r\n]+>|[^()\s]+)[ \t]*\)"
+)
+_REFERENCE_IMAGE_RE = re.compile(
+    rf"(?:{_MARKDOWN_IMAGE_RE.pattern})|(?P<html>{HTML_IMAGE_RE.pattern})",
+    re.IGNORECASE,
 )
 _IMAGE_REFERENCE_RE = re.compile(r"\[\[IMAGE_\d+]]")
 
@@ -85,10 +90,18 @@ def _build_references(chunks: list[Document]) -> tuple[str, dict[str, str]]:
     image_refs_by_url: dict[str, str] = {}
 
     def replace_image(match: re.Match[str]) -> str:
-        caption = match["caption"].strip()
-        url = match["target"].strip()
-        if not caption:
+        if match["html"] is None:
+            caption = match["caption"].strip()
+            url = match["target"].strip()
+        else:
+            attrs = html_image_attributes(match["html"])
+            caption = escape_markdown_alt(" ".join((attrs.get("alt") or "").split()))
+            url = (attrs.get("src") or "").strip()
+
+        if not caption or not url:
             return ""
+        if url.casefold().startswith("data:image/"):
+            return caption
 
         reference = image_refs_by_url.setdefault(url, f"[[IMAGE_{len(images) + 1}]]")
         images.setdefault(reference, f"![{caption}]({url})")
@@ -98,7 +111,7 @@ def _build_references(chunks: list[Document]) -> tuple[str, dict[str, str]]:
     for chunk in chunks:
         item_name = chunk.metadata.get("item_name", "")
         section_path = chunk.metadata.get("section_path", "")
-        content = _MARKDOWN_IMAGE_RE.sub(replace_image, chunk.page_content)
+        content = _REFERENCE_IMAGE_RE.sub(replace_image, chunk.page_content)
         references.append(f"商品 {item_name}\n章节 {section_path}\n{content}")
 
     return "\n\n".join(references), images

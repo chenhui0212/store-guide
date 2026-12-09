@@ -1,6 +1,5 @@
 import base64
 import logging
-import re
 
 from core.exceptions import StateFieldError, StorageError
 from core.graphs.ingestion.state import IngestionState
@@ -9,33 +8,23 @@ from utils import image_utils
 
 logger = logging.getLogger(__name__)
 
-IMAGE_DATA_URI_RE = re.compile(
-    r'!\[(?P<alt>[^]]*)]\(\s*'
-    r'data:(?P<mime>image/[^;]+);base64,'
-    r'(?P<data>.*?)\s*\)',
-    re.DOTALL,
-)
-
-
 def upload_images(state: IngestionState):
     """上传图片到存储"""
     _validate_state(state)
 
     client = get_image_store_client()
 
-    matches = list(IMAGE_DATA_URI_RE.finditer(state["markdown_content"]))
-    logger.info("待上传的图片: %d 张", len(matches))
+    markdown = state["markdown_content"]
+    images = image_utils.find_data_images(markdown)
+    logger.info("待上传的图片: %d 张", len(images))
     uploaded_count = 0
 
-    def replace_image(match: re.Match) -> str:
+    def replace_image(image: image_utils.DataImage) -> str:
         nonlocal uploaded_count
-        mime_type = match.group("mime").lower()
+        mime_type = image.mime_type
 
         try:
-            image_bytes = base64.b64decode(
-                re.sub(r"\s+", "", match.group("data")),
-                validate=True,
-            )
+            image_bytes = base64.b64decode(image.encoded, validate=True)
         except Exception as e:
             raise StorageError(
                 node_name="upload_images",
@@ -65,14 +54,11 @@ def upload_images(state: IngestionState):
             ) from e
 
         uploaded_count += 1
-        logger.info("图片上传完成: %s (%d/%d)", image_file_name, uploaded_count, len(matches))
+        logger.info("图片上传完成: %s (%d/%d)", image_file_name, uploaded_count, len(images))
 
-        return f"![{match.group('alt')}]({uploaded_url})"
+        return image.render(uploaded_url)
 
-    updated_content = IMAGE_DATA_URI_RE.sub(
-        replace_image,
-        state["markdown_content"]
-    )
+    updated_content = image_utils.replace_data_images(markdown, images, replace_image)
     return {"markdown_content": updated_content}
 
 

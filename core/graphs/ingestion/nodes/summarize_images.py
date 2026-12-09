@@ -8,16 +8,9 @@ from core.exceptions import StateFieldError
 from core.graphs.ingestion.state import IngestionState
 from infrastructure.models.vision import vlm
 from prompts.ingestion_prompts import IMAGE_SUMMARY_PROMPT
+from utils.image_utils import DataImage, find_data_images, mask_image_context, replace_data_images
 
 logger = logging.getLogger(__name__)
-
-# 匹配图片
-IMAGE_DATA_URI_RE = re.compile(
-    r'!\[(?P<alt>[^]]*)]\(\s*'
-    r'data:(?P<mime>image/[^;]+);base64,'
-    r'(?P<data>.*?)\s*\)',
-    re.DOTALL,
-)
 
 # 匹配标题
 HEADING_RE = re.compile(r"(?m)^ {0,3}#{1,6}[ \t]+.+$")
@@ -26,30 +19,26 @@ MAX_CONTEXT_CHARS = 200
 
 
 def summarize_images(state: IngestionState):
-    """生成图片摘要并写入 Markdown 图片的 alt 文本"""
+    """生成图片摘要并写入图片的 alt 文本"""
     _validate_state(state)
     markdown = state["markdown_content"]
 
-    matches = list(IMAGE_DATA_URI_RE.finditer(markdown))
-    logger.info("待生成摘要的图片: %d 张", len(matches))
+    images = find_data_images(markdown)
+    logger.info("待生成摘要的图片: %d 张", len(images))
     summarize_count = 0
 
-    def replace_image(match: re.Match) -> str:
+    def replace_image(image: DataImage) -> str:
         nonlocal summarize_count
-        context = _extract_image_context(markdown, match)
-
-        mime_type = match.group("mime").lower()
-        encoded = re.sub(r"\s+", "", match.group("data"))
-
-        summary = _summarize_image(mime_type, encoded, context)
-        alt_text = _escape_alt_text(summary)
+        context = _extract_image_context(markdown, image)
+        summary = _summarize_image(image.mime_type, image.encoded, context)
+        summary = re.sub(r"\s+", " ", summary).strip()
 
         summarize_count += 1
-        logger.info("图片摘要 (%d/%d) 张: %s", summarize_count, len(matches), alt_text[:50])
+        logger.info("图片摘要 (%d/%d) 张: %s", summarize_count, len(images), summary[:50])
 
-        return f"![{alt_text}](data:{mime_type};base64,{encoded})"
+        return image.render(f"data:{image.mime_type};base64,{image.encoded}", summary=summary)
 
-    updated_content = IMAGE_DATA_URI_RE.sub(replace_image, markdown)
+    updated_content = replace_data_images(markdown, images, replace_image)
     return {"markdown_content": updated_content}
 
 
@@ -63,20 +52,14 @@ def _validate_state(state: IngestionState) -> None:
         )
 
 
-def _escape_alt_text(text: str) -> str:
-    """清理摘要，避免破坏 Markdown 图片语法"""
-    text = re.sub(r"\s+", " ", text).strip()
-    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
-
-
-def _extract_image_context(markdown: str, image_match: re.Match) -> dict[str, str]:
+def _extract_image_context(markdown: str, image: DataImage) -> dict[str, str]:
     """取图片所在章节的标题，以及图片前后的有限文本"""
 
     previous_heading = None
-    for heading_match in HEADING_RE.finditer(markdown, 0, image_match.start()):
+    for heading_match in HEADING_RE.finditer(markdown, 0, image.start):
         previous_heading = heading_match
 
-    next_heading = HEADING_RE.search(markdown, image_match.end())
+    next_heading = HEADING_RE.search(markdown, image.end)
 
     # 前文从最近一个标题之后开始；没有标题时从文档开头开始
     before_start = previous_heading.end() if previous_heading else 0
@@ -84,12 +67,12 @@ def _extract_image_context(markdown: str, image_match: re.Match) -> dict[str, st
     # 后文到下一个标题之前结束；没有下一个标题时到文档结尾
     after_end = next_heading.start() if next_heading else len(markdown)
 
-    before = markdown[before_start:image_match.start()]
-    after = markdown[image_match.end():after_end]
+    before = markdown[before_start:image.start]
+    after = markdown[image.end:after_end]
 
     # 去掉相邻图片，避免占用上下文长度
-    before = IMAGE_DATA_URI_RE.sub("[其他图片]", before).strip()
-    after = IMAGE_DATA_URI_RE.sub("[其他图片]", after).strip()
+    before = mask_image_context(before).strip()
+    after = mask_image_context(after).strip()
 
     return {
         "heading": previous_heading.group(0).strip() if previous_heading else "",
