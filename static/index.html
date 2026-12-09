@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>店铺指南</title>
-  <link rel="stylesheet" href="/workspace.css?v=12">
-  <script type="module" src="/workspace.js?v=11"></script>
+  <link rel="stylesheet" href="/workspace.css?v=17">
+  <script type="module" src="/workspace.js?v=17"></script>
 </head>
 <body>
   <main>
@@ -134,11 +134,25 @@
     </form>
   </dialog>
   <template id="task-template">
-    <article class="task-card workspace-card" data-state="queued">
+    <article class="task-card workspace-card">
       <header class="task-header">
-        <span class="task-file-icon" aria-hidden="true"></span>
         <h3 class="task-name"></h3>
-        <span class="task-status" role="status">排队中</span>
+        <span class="task-status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path />
+            <g class="task-status-dots" fill="currentColor" stroke="none">
+              <circle cx="18" cy="6" r="2.4" style="--dot-index: 0" />
+              <circle cx="20.5" cy="12" r="2.15" style="--dot-index: 1" />
+              <circle cx="18" cy="18" r="1.7" style="--dot-index: 2" />
+              <circle cx="12" cy="20.5" r="1.3" style="--dot-index: 3" />
+              <circle cx="6" cy="18" r=".85" style="--dot-index: 4" />
+              <circle cx="3.5" cy="12" r=".85" style="--dot-index: 5" />
+              <circle cx="6" cy="6" r="1.3" style="--dot-index: 6" />
+              <circle cx="12" cy="3.5" r="1.7" style="--dot-index: 7" />
+            </g>
+          </svg>
+          <span role="status"></span>
+        </span>
       </header>
       <div class="task-timeline" role="region" tabindex="0" hidden>
         <ol class="task-steps"></ol>

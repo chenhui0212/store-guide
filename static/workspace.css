@@ -512,38 +512,10 @@ button:disabled { cursor: default; opacity: .6; }
 .task-header {
   display: grid;
   flex: none;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  min-height: 32px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-}
-
-.task-file-icon {
-  display: grid;
-  place-items: center;
-  height: 32px;
-  border-radius: 9px;
-  background: #e7f2f7;
-  color: #175b73;
-}
-
-.task-file-icon::before, .task-file-icon::after {
-  content: '';
-  grid-area: 1 / 1;
-}
-
-.task-file-icon::before {
-  width: 14px;
-  height: 18px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-}
-
-.task-file-icon::after {
-  width: 7px;
-  height: 1.5px;
-  margin-top: -4px;
-  background: currentColor;
-  box-shadow: 0 5px currentColor;
 }
 
 .task-name {
@@ -557,24 +529,41 @@ button:disabled { cursor: default; opacity: .6; }
 }
 
 .task-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
+  position: relative;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
   background: var(--state-surface);
   color: var(--state-color);
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
-.task-status::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+.task-status-dots { display: none; }
+.task-card[data-state="running"] .task-status-dots { display: inline; }
+.task-card[data-state="running"] .task-status svg { width: 20px; height: 20px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .task-card[data-state="running"] .task-status-dots circle {
+    --dot-cycle: 2.4s;
+    animation: task-status-dot-pulse var(--dot-cycle) linear infinite;
+    animation-delay: calc((var(--dot-index) - 8) * var(--dot-cycle) / 8);
+  }
+
+  @keyframes task-status-dot-pulse {
+    0%, 100% { r: 2.4px; }
+    25%, 87.5% { r: 1.7px; }
+    50%, 62.5% { r: .85px; }
+  }
+}
+
+.task-status [role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .task-message {

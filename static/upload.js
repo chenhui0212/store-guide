@@ -24,13 +24,13 @@ let referenceDiagram;
 let initialized = false;
 let previewTimer;
 
-const statusLabels = {
-  queued: '排队中',
-  running: '导入中',
-  succeeded: '已完成',
-  failed: '导入失败',
-  retrying: '正在重试',
-  unavailable: '查询失败',
+const taskStatuses = {
+  queued: {label: '排队中', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2'},
+  running: {label: '导入中', icon: ''},
+  succeeded: {label: '已完成', icon: 'm5 12 4 4L19 6'},
+  failed: {label: '导入失败', icon: 'm6 6 12 12M18 6 6 18'},
+  retrying: {label: '正在重试', icon: 'M20 5v5h-5m5 0A8 8 0 1 0 20 15'},
+  unavailable: {label: '查询失败', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v5m0 3h.01'},
 };
 
 const taskStatusPriority = {queued: 1, succeeded: 2};
@@ -202,7 +202,11 @@ function showUploadMessage(message, error = false) {
 function showTaskStatus(card, state, message = '') {
   if (card.dataset.state !== state) {
     card.dataset.state = state;
-    card.querySelector('.task-status').textContent = statusLabels[state];
+    const status = card.querySelector('.task-status');
+    const {label, icon} = taskStatuses[state];
+    status.title = label;
+    status.querySelector('path').setAttribute('d', icon);
+    status.querySelector('[role="status"]').textContent = label;
   }
   const detail = card.querySelector('.task-message');
   detail.hidden = !message;
@@ -326,7 +330,7 @@ function restoreTasks() {
   for (const record of records.reverse()) {
     const task = record?.task;
     if (typeof record?.filename !== 'string' || typeof task?.task_id !== 'string'
-        || !Object.hasOwn(statusLabels, task.status)) continue;
+        || !Object.hasOwn(taskStatuses, task.status)) continue;
     const card = addTaskCard(record.filename, task);
     if (task.status === 'queued' || task.status === 'running') void trackTask(card);
   }
