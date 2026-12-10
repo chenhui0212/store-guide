@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>店铺指南</title>
-  <link rel="stylesheet" href="/workspace.css?v=17">
-  <script type="module" src="/workspace.js?v=17"></script>
+  <link rel="stylesheet" href="/workspace.css?v=22">
+  <script type="module" src="/workspace.js?v=24"></script>
 </head>
 <body>
   <main>
@@ -153,6 +153,14 @@
           </svg>
           <span role="status"></span>
         </span>
+        <div class="task-actions">
+          <button type="button" class="task-more"><span aria-hidden="true">⋯</span></button>
+          <div class="task-menu" popover>
+            <button type="button" class="task-cancel" hidden>取消任务</button>
+            <button type="button" class="task-retry" hidden>重试任务</button>
+            <button type="button" class="task-delete">清理任务</button>
+          </div>
+        </div>
       </header>
       <div class="task-timeline" role="region" tabindex="0" hidden>
         <ol class="task-steps"></ol>

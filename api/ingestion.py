@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, UploadFile
 
 from schema.ingestion import IngestionGraph, IngestionTaskCreated, IngestionTaskStatus
+from schema.response import ApiResponse
 from services.ingestion_service import IngestionService
 
 router = APIRouter(prefix="/api/v1/ingestion")
@@ -19,6 +20,13 @@ def create_ingestion_task(file: UploadFile, request: Request) -> IngestionTaskCr
 def get_ingestion_task(task_id: UUID, request: Request) -> IngestionTaskStatus:
     service: IngestionService = request.app.state.ingestion_service
     return service.get(task_id)
+
+
+@router.post("/tasks/{task_id}/cancel", response_model=ApiResponse)
+def cancel_ingestion_task(task_id: UUID, request: Request) -> ApiResponse:
+    service: IngestionService = request.app.state.ingestion_service
+    service.cancel(task_id)
+    return ApiResponse(message="已取消导入任务")
 
 
 @router.get("/graph", response_model=IngestionGraph)

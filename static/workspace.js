@@ -1,5 +1,5 @@
 import {showChat} from "./chat.js?v=7";
-import {showIngestion, stopIngestionPreview} from "./upload.js?v=16";
+import {showIngestion, hideIngestion} from "./upload.js?v=23";
 
 const tabList = document.querySelector(".workspace-tabs");
 const tabs = [...tabList.querySelectorAll(".workspace-tab")];
@@ -25,7 +25,7 @@ function openTab(tab) {
   if (isIngestion) {
     if (wasHidden) showIngestion();
   } else {
-    stopIngestionPreview();
+    hideIngestion();
     showChat();
   }
 }

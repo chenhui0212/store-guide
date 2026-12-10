@@ -121,6 +121,8 @@ button:disabled { cursor: default; opacity: .6; }
   inset-inline-end: 6px;
   top: 50%;
   transform: translateY(-50%);
+}
+.session-more, .task-more {
   display: grid;
   place-items: center;
   width: 32px;
@@ -138,7 +140,7 @@ button:disabled { cursor: default; opacity: .6; }
   .session-more { opacity: 0; }
   .session-row:is(:hover, :focus-within, :has(.session-menu:popover-open)) .session-more { opacity: 1; }
 }
-.session-menu {
+.session-menu, .task-menu {
   position: fixed;
   inset: auto;
   min-width: 128px;
@@ -150,7 +152,7 @@ button:disabled { cursor: default; opacity: .6; }
   background: white;
   box-shadow: 0 8px 24px #1832451a;
 }
-.session-menu button {
+:is(.session-menu, .task-menu) button {
   display: block;
   width: 100%;
   padding: 7px 10px;
@@ -161,9 +163,9 @@ button:disabled { cursor: default; opacity: .6; }
   text-align: left;
   font-size: .84rem;
 }
-.session-menu button:hover:not(:disabled) { background: #edf6fa; }
-.session-menu .session-delete { color: #a12525; }
-.session-menu .session-delete:hover:not(:disabled) { background: #fceeee; }
+:is(.session-menu, .task-menu) button:hover:not(:disabled) { background: #edf6fa; }
+.session-menu .session-delete, .task-menu .task-delete { color: #a12525; }
+.session-menu .session-delete:hover:not(:disabled), .task-menu .task-delete:hover:not(:disabled) { background: #fceeee; }
 .session-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .muted { color: #526974; font-size: .84rem; }
 
@@ -484,8 +486,8 @@ button:disabled { cursor: default; opacity: .6; }
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: 164px;
-  padding: 10px 14px;
+  height: 148px;
+  padding: 8px 14px;
 }
 
 .task-card[data-state="running"] {
@@ -512,10 +514,25 @@ button:disabled { cursor: default; opacity: .6; }
 .task-header {
   display: grid;
   flex: none;
-  min-height: 32px;
+  min-height: 28px;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+}
+
+.task-status, .task-actions { grid-area: 1 / 2; }
+.task-actions { z-index: 1; }
+.task-more {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--state-color);
+  background: var(--state-surface);
+  opacity: 0;
+}
+.task-more:focus-visible, .task-actions:has(.task-menu:popover-open) .task-more { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .task-card:hover .task-more { opacity: 1; }
 }
 
 .task-name {
@@ -569,7 +586,7 @@ button:disabled { cursor: default; opacity: .6; }
 .task-message {
   flex: none;
   max-height: 56px;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   padding: 6px 8px;
   border-radius: 8px;
   background: var(--state-surface);
@@ -583,7 +600,7 @@ button:disabled { cursor: default; opacity: .6; }
   flex: 1;
   min-height: 0;
   max-height: calc(3 * var(--task-step-height) + 1px);
-  margin-top: 10px;
+  margin-top: 8px;
   padding-right: 4px;
   border-top: 1px solid #e6eef1;
   overflow-y: auto;

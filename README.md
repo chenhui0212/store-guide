@@ -67,7 +67,7 @@ flowchart LR
     chunks --> vectors["生成向量<br/>写入 Milvus"]
 ```
 
-图片保存在 MinIO，商品名称与文档块的向量写入 Milvus。任务状态和进度保存在服务进程内存中，重启后清空。单文件大小、并发数和等待队列上限分别由 `MAX_FILE_SIZE`、`MAX_WORKERS` 和 `MAX_WAITING_TASKS` 控制。
+图片保存在 MinIO，商品名称与文档块的向量写入 Milvus。任务状态和进度保存在服务进程内存中，重启后清空。单文件大小由 `MAX_FILE_SIZE` 控制。导入任务最多同时执行 `MAX_WORKERS` 个。保存文件中、排队中和执行中的任务共用 `MAX_IN_FLIGHT_TASKS` 个名额。名额用完时，上传接口返回 `ingestion_queue_full`。失败任务可通过上传接口重新提交，每次提交都会创建新的任务 ID。
 
 ## API 接口
 
@@ -77,6 +77,7 @@ flowchart LR
 | --- | --- | --- |
 | `POST` | `/tasks` | 上传一个文件，成功后返回 `task_id` |
 | `GET` | `/tasks/{task_id}` | 查询任务状态和节点耗时 |
+| `POST` | `/tasks/{task_id}/cancel` | 取消排队中的任务并移除任务记录 |
 | `GET` | `/graph` | 获取导入节点、中文标签和连线 |
 
 上传时使用 `multipart/form-data` 的 `file` 字段。将 `guide.pdf` 替换为本地文件路径，再用上传响应中的 `task_id` 查询进度。

@@ -33,10 +33,17 @@ const taskStatuses = {
   unavailable: {label: '查询失败', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v5m0 3h.01'},
 };
 
-const taskStatusPriority = {queued: 1, succeeded: 2};
+function taskUrl(taskId) {
+  return `${form.action}/${encodeURIComponent(taskId)}`;
+}
+
+function isTaskActive(status) {
+  return status === 'queued' || status === 'running';
+}
 
 function taskPriority(task) {
-  return taskStatusPriority[task.status] ?? 0;
+  if (task.status === 'queued') return 1;
+  return task.status === 'succeeded' ? 2 : 0;
 }
 
 function groupFlowNodes(edges) {
@@ -139,7 +146,7 @@ function renderReferenceStep(flow, currentColumn) {
   }
 }
 
-export function stopIngestionPreview() {
+function stopIngestionPreview() {
   window.clearTimeout(previewTimer);
 }
 
@@ -200,6 +207,7 @@ function showUploadMessage(message, error = false) {
 }
 
 function showTaskStatus(card, state, message = '') {
+  const record = taskRecords.get(card);
   if (card.dataset.state !== state) {
     card.dataset.state = state;
     const status = card.querySelector('.task-status');
@@ -207,12 +215,16 @@ function showTaskStatus(card, state, message = '') {
     status.title = label;
     status.querySelector('path').setAttribute('d', icon);
     status.querySelector('[role="status"]').textContent = label;
+    card.querySelector('.task-actions').hidden = state === 'running' || state === 'retrying';
+    card.querySelector('.task-cancel').hidden = state !== 'queued';
+    card.querySelector('.task-delete').hidden = state === 'queued';
+    card.querySelector('.task-retry').hidden = !record.file || (state !== 'failed' && state !== 'unavailable');
   }
   const detail = card.querySelector('.task-message');
   detail.hidden = !message;
   if (detail.textContent !== message) {
     detail.textContent = message;
-    positionTaskTimeline(taskRecords.get(card));
+    positionTaskTimeline(record);
   }
 }
 
@@ -255,6 +267,7 @@ function renderTaskTimeline(record) {
 }
 
 function renderTaskList() {
+  closeTaskMenu();
   const entries = [...taskRecords].reverse().sort(([, first], [, second]) => taskPriority(first.task) - taskPriority(second.task));
   tasks.hidden = entries.length === 0;
   tasksEmpty.hidden = entries.length > 0;
@@ -287,25 +300,101 @@ function saveTasks() {
 }
 
 function updateTask(card, task) {
-  renderTaskStatus(card, task);
   const record = taskRecords.get(card);
+  renderTaskStatus(card, task);
   if (JSON.stringify(record.task) === JSON.stringify(task)) return;
 
   const orderChanged = taskPriority(record.task) !== taskPriority(task);
   record.task = task;
+  if (task.status === 'succeeded') record.file = null;
   saveTasks();
   renderTaskTimeline(record);
   if (orderChanged) renderTaskList();
 }
 
-function addTaskCard(filename, task) {
+function bindTaskActions(card, filename) {
+  const trigger = card.querySelector('.task-more');
+  const menu = card.querySelector('.task-menu');
+  trigger.setAttribute('aria-label', `任务操作「${filename}」`);
+  trigger.popoverTargetElement = menu;
+
+  menu.addEventListener('beforetoggle', (event) => {
+    if (event.newState !== 'open') return;
+    const bounds = trigger.getBoundingClientRect();
+    const right = Math.max(8, document.documentElement.clientWidth - bounds.right);
+    const spaceBelow = window.innerHeight - bounds.bottom;
+    menu.style.inset = spaceBelow >= 84
+      ? `${bounds.bottom + 5}px ${right}px auto auto`
+      : `auto ${right}px ${window.innerHeight - bounds.top + 5}px auto`;
+  });
+  menu.querySelector('.task-cancel').addEventListener('click', () => void cancelTask(card));
+  menu.querySelector('.task-retry').addEventListener('click', () => void retryTask(card));
+  menu.querySelector('.task-delete').addEventListener('click', () => removeTaskCard(card));
+}
+
+function removeTaskCard(card) {
+  taskRecords.delete(card);
+  card.remove();
+  renderTaskList();
+  saveTasks();
+}
+
+async function cancelTask(card) {
+  const record = taskRecords.get(card);
+  if (record?.task.status !== 'queued' || record.cancelPending) return;
+  const trigger = card.querySelector('.task-more');
+  const fallbackMessage = '取消任务失败，请重试。';
+  closeTaskMenu();
+  record.cancelPending = true;
+  trigger.disabled = true;
+  try {
+    const response = await fetch(`${taskUrl(record.task.task_id)}/cancel`, {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+    });
+    const result = await response.json();
+    if (!taskRecords.has(card)) return;
+    if (!response.ok || (result.code !== 'success' && result.code !== 'task_not_found')) {
+      throw new Error(result.message || fallbackMessage);
+    }
+    removeTaskCard(card);
+  } catch (error) {
+    if (taskRecords.has(card)) showTaskStatus(card, card.dataset.state, error.message || fallbackMessage);
+  } finally {
+    record.cancelPending = false;
+    trigger.disabled = false;
+  }
+}
+
+async function retryTask(card) {
+  const record = taskRecords.get(card);
+  const trigger = card.querySelector('.task-more');
+  if (!record?.file || trigger.disabled) return;
+  closeTaskMenu();
+  trigger.disabled = true;
+  try {
+    const error = await uploadFile(record.file);
+    showTaskStatus(card, record.task.status, error || record.task.message);
+  } finally {
+    trigger.disabled = false;
+  }
+}
+
+function closeTaskMenu() {
+  taskList.querySelector('.task-menu:popover-open')?.hidePopover();
+}
+
+window.addEventListener('scroll', closeTaskMenu);
+window.addEventListener('resize', closeTaskMenu);
+
+function addTaskCard(filename, task, file = null) {
   const card = taskTemplate.content.firstElementChild.cloneNode(true);
   const name = card.querySelector('.task-name');
   name.textContent = filename;
   name.title = filename;
+  bindTaskActions(card, filename);
   const timeline = card.querySelector('.task-timeline');
   timeline.setAttribute('aria-label', `${filename}的导入步骤`);
-  const record = {filename, task, timeline, following: true, scrollTop: 0};
+  const record = {filename, task, file, timeline, following: true, scrollTop: 0};
   taskRecords.set(card, record);
   timeline.addEventListener('scroll', () => {
     if (!timeline.clientHeight) return;
@@ -332,20 +421,25 @@ function restoreTasks() {
     if (typeof record?.filename !== 'string' || typeof task?.task_id !== 'string'
         || !Object.hasOwn(taskStatuses, task.status)) continue;
     const card = addTaskCard(record.filename, task);
-    if (task.status === 'queued' || task.status === 'running') void trackTask(card);
+    if (isTaskActive(task.status)) void trackTask(card);
   }
   renderTaskList();
 }
 
 async function trackTask(card) {
   const record = taskRecords.get(card);
-  const url = `${form.action}/${encodeURIComponent(record.task.task_id)}`;
-  while (true) {
+  const url = taskUrl(record.task.task_id);
+  while (taskRecords.has(card) && isTaskActive(record.task.status)) {
     let delay = 1000;
     try {
       const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       const task = await response.json();
+      if (!taskRecords.has(card)) return;
       if (task.code === 'task_not_found') {
+        if (record.cancelPending) {
+          removeTaskCard(card);
+          return;
+        }
         updateTask(card, {
           ...record.task,
           status: 'unavailable',
@@ -354,19 +448,18 @@ async function trackTask(card) {
         });
         return;
       }
-      if (!response.ok || (task.code !== 'success' && task.status !== 'failed')) {
+      if (!response.ok || !Object.hasOwn(taskStatuses, task.status)
+          || (task.code !== 'success' && task.status !== 'failed')) {
         throw new Error('Status request failed');
       }
 
       updateTask(card, task);
-      if (task.status === 'succeeded' || task.status === 'failed') {
-        return;
-      }
     } catch {
+      if (!taskRecords.has(card)) return;
       showTaskStatus(card, 'retrying', '暂时无法查询状态，将自动重试。');
       delay = 3000;
     }
-    await new Promise(resolve => setTimeout(resolve, delay));
+    if (isTaskActive(record.task.status)) await new Promise(resolve => setTimeout(resolve, delay));
   }
 }
 
@@ -385,7 +478,7 @@ async function uploadFile(file) {
     return '上传失败，请重试。';
   }
 
-  const card = addTaskCard(file.name, task);
+  const card = addTaskCard(file.name, task, file);
   renderTaskList();
   saveTasks();
   void trackTask(card);
@@ -446,6 +539,11 @@ form.addEventListener('submit', async event => {
     fileInput.disabled = false;
   }
 });
+
+export function hideIngestion() {
+  stopIngestionPreview();
+  closeTaskMenu();
+}
 
 export function showIngestion() {
   if (initialized) {
