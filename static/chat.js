@@ -144,7 +144,8 @@ function turnElement(turn) {
     const answer = document.createElement("div");
     answer.className = "bubble answer";
     answer.innerHTML = turn.answer_html;
-    if (answer.firstElementChild?.textContent === "请确认你要查询的商品。") {
+    const candidateLists = answer.querySelectorAll(":scope > p + ol");
+    if ([...candidateLists].some((list) => list.previousElementSibling.textContent.endsWith("」的候选商品"))) {
       answer.classList.add("item-clarification");
     }
     element.append(answer);

@@ -11,7 +11,7 @@ from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from prompts.query_prompts import ANSWER_SYSTEM_PROMPT, ANSWER_USER_PROMPT
 from utils.image_utils import HTML_IMAGE_RE, escape_markdown_alt, html_image_attributes
 
-_NO_ITEM_ANSWER = "抱歉，没有找到相关商品。请提供更完整的商品名称。"
+_NO_ITEM_ANSWER = "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
 _MARKDOWN_IMAGE_RE = re.compile(
     r"!\[(?P<caption>(?:\\.|[^]\\\r\n])*)]\([ \t]*"
     r"(?P<target><[^<>\r\n]+>|[^()\s]+)[ \t]*\)"
@@ -27,7 +27,7 @@ def generate_answer(state: QueryState) -> dict[str, str]:
     """生成答案"""
     report_query_progress("running", "正在生成回复")
     matches = state["item_matches"]
-    if not any(match["confirmed"] or match["options"] for match in matches):
+    if not matches:
         answer = _NO_ITEM_ANSWER
     elif any(not match["confirmed"] for match in matches):
         answer = _clarify_items(matches)
@@ -42,14 +42,15 @@ def _clarify_items(matches: list[ItemMatch]) -> str:
     pending = [match for match in matches if not match["confirmed"]]
     missing = [match["mention"] for match in pending if not match["options"]]
     if missing:
-        return "\n\n".join(f"请补充「{mention}」的完整名称。" for mention in missing)
+        names = "、".join(f"「{mention}」" for mention in missing)
+        return f"关于{names}，您方便补充一下商品的品牌、型号或品类吗？我再帮您查找。"
 
-    lines = ["请确认你要查询的商品。"]
+    lines = ["我为您找到了以下可能相关的商品。"]
     for match in pending:
         lines.append(f"\n「{match['mention']}」的候选商品\n")
         lines.extend(f"{number}. {name}" for number, name in enumerate(match["options"], 1))
 
-    lines.append("\n可直接回复候选编号。")
+    lines.append("\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。")
     return "\n".join(lines)
 
 
