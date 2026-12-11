@@ -105,7 +105,7 @@ def _match_item(mention: ItemMention) -> ItemMatch:
 
 def _find_similar_items(mention: str) -> list[ItemCandidate]:
     try:
-        dense_vector, sparse_vector = encode_embedding_query(mention)
+        dense_vector, sparse_vector = encode_embedding_query(mention.upper())
     except Exception as e:
         raise EmbeddingError(f"查询商品名向量化失败: {e}", node_name="resolve_item_name") from e
 

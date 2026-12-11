@@ -13,7 +13,7 @@ def embed_document(state: IngestionState) -> dict[str, Any]:
     _validate_state(state)
 
     # 合并产品名和文档块
-    item_name = state["item_name"]
+    item_name = state["item_name"].upper()
     chunks = state["chunks"]
     docs = [item_name, *(chunk.page_content for chunk in chunks)]
 
