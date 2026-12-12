@@ -51,6 +51,7 @@ class SessionList(ApiResponse):
 
 class QueryTaskAccepted(ApiResponse):
     task_id: UUID
+    session_id: UUID
 
 
 class QueryTaskStatus(ApiResponse):

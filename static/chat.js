@@ -20,10 +20,9 @@ const renameInput = document.querySelector("#rename-title");
 const renameStatus = document.querySelector("#rename-status");
 
 let sessions = [];
-let hasMoreSessions = false;
-let sessionId = null;
+let nextSessionOffset = 0;
+let activeSession = null;
 let beforeId = null;
-let retryTask = null;
 let busy = false;
 let initialized = false;
 let scrollOnShow = false;
@@ -58,7 +57,7 @@ async function runAction(action, message = "", target = statusMessage) {
   setDisabled(true);
   try {
     await action();
-    showStatus("", false, target);
+    if (target.textContent === message) showStatus("", false, target);
   } catch (error) {
     showStatus(error.message || "操作失败，请重试。", true, target);
   } finally {
@@ -68,10 +67,16 @@ async function runAction(action, message = "", target = statusMessage) {
 }
 
 function setDisabled(disabled) {
-  const controls = [newSession, moreSessions, older, questionInput, send, ...examples, ...renameForm.elements];
+  const controls = [newSession, moreSessions, older, ...renameForm.elements];
   for (const control of [...controls, ...sessionsList.querySelectorAll("button")]) {
     control.disabled = disabled;
   }
+  updateComposer();
+}
+
+function updateComposer() {
+  const disabled = busy || Boolean(activeSession?.task);
+  for (const control of [questionInput, send, ...examples]) control.disabled = disabled;
 }
 
 function createSessionActions(session, name) {
@@ -103,6 +108,11 @@ function createSessionActions(session, name) {
   return actions;
 }
 
+function sessionName(session) {
+  const question = session?.task?.question ?? session?.failure?.question;
+  return session?.title || question?.slice(0, 60) || "新会话";
+}
+
 function renderSessions() {
   sessionsList.replaceChildren();
   for (const session of sessions) {
@@ -112,25 +122,33 @@ function renderSessions() {
     button.type = "button";
     button.className = "session";
     button.disabled = busy;
-    button.setAttribute("aria-current", String(session.session_id === sessionId));
-    button.addEventListener("click", () => runAction(() => openSession(session.session_id), "正在加载会话…"));
+    button.setAttribute("aria-current", String(session === activeSession));
+    button.addEventListener("click", () => runAction(() => openSession(session), "正在加载会话…"));
 
     const name = document.createElement("span");
     name.className = "session-name";
-    name.textContent = session.title || "新会话";
+    name.textContent = sessionName(session);
     button.title = name.textContent;
     button.append(name);
 
-    item.append(button, createSessionActions(session, name.textContent));
+    item.append(button);
+    if (session.task) {
+      button.setAttribute("aria-busy", "true");
+      button.title += " · 正在回答";
+    } else if (session.session_id) {
+      item.append(createSessionActions(session, name.textContent));
+    }
     sessionsList.append(item);
   }
-  moreSessions.hidden = !hasMoreSessions;
+  moreSessions.hidden = nextSessionOffset === null;
 }
 
-async function loadSessions(offset = 0) {
-  const data = await request("/sessions?offset=" + offset);
-  sessions = offset ? [...sessions, ...data.sessions] : data.sessions;
-  hasMoreSessions = data.has_more;
+async function loadSessions() {
+  // 只按服务端返回的条数翻页，避免尚未创建的会话挤掉历史记录。
+  const data = await request("/sessions?offset=" + nextSessionOffset);
+  nextSessionOffset = data.has_more ? nextSessionOffset + data.sessions.length : null;
+  const existing = new Set(sessions.map(session => session.session_id));
+  sessions.push(...data.sessions.filter(session => !existing.has(session.session_id)));
   renderSessions();
 }
 
@@ -243,7 +261,7 @@ function waitForTask(taskId, {label, preview, indicator}) {
         preview.textContent = visibleText;
         preview.hidden = false;
         indicator.hidden = true;
-        scrollToLatestTurn();
+        if (preview.isConnected) scrollToLatestTurn();
       } catch {
         finish(reject, new Error("无法读取回答预览，请重试。"));
       }
@@ -251,24 +269,48 @@ function waitForTask(taskId, {label, preview, indicator}) {
   });
 }
 
-function setActiveSession(id) {
-  sessionId = id;
+function setActiveSession(session) {
+  activeSession = session;
   toggleHistory.setAttribute("aria-expanded", "false");
+  const id = session?.session_id;
   const url = id ? "#" + id : window.location.pathname + window.location.search;
   window.history.replaceState(null, "", url);
-  title.textContent = sessions.find((session) => session.session_id === id)?.title || "新会话";
+  title.textContent = sessionName(session);
   renderSessions();
+  updateComposer();
 }
 
-async function openSession(id) {
-  const data = await request(turnsPath(id));
-  setActiveSession(id);
+function restoreInput(session) {
+  const failure = session.failure;
+  if (failure && !session.session_id) {
+    // 首次提交失败，恢复为可重新发送的新会话。
+    sessions = sessions.filter(entry => entry !== session);
+    resetConversation();
+  }
+  questionInput.value = failure?.question ?? "";
+  showStatus(failure?.message ?? "", Boolean(failure));
+}
+
+async function openSession(session) {
+  const task = session.task;
+  // 首轮可能还没写入会话表，此时页面上只有正在生成的这一轮。
+  const data = task?.firstTurn || !session.session_id
+    ? {turns: [], next_before_id: null}
+    : await request(turnsPath(session.session_id));
+  if (!sessions.includes(session)) sessions.unshift(session);
+  if (session.failure?.taskId && data.turns.some(turn => turn.task_id === session.failure.taskId)) {
+    delete session.failure;
+  }
+  setActiveSession(session);
   turns.replaceChildren(...data.turns.map(turnElement));
+  // 加载历史期间任务也可能完成，按任务编号避免重复展示。
+  if (task?.element && !data.turns.some(turn => turn.task_id === task.taskId)) {
+    turns.append(task.element);
+  }
   beforeId = data.next_before_id;
   older.hidden = beforeId === null;
-  emptyChat.hidden = data.turns.length > 0;
-  questionInput.value = "";
-  retryTask = null;
+  emptyChat.hidden = turns.childElementCount > 0;
+  restoreInput(session);
   scrollToLatestTurn();
 }
 
@@ -278,7 +320,6 @@ function resetConversation() {
   beforeId = null;
   older.hidden = true;
   emptyChat.hidden = false;
-  retryTask = null;
   questionInput.value = "";
 }
 
@@ -308,7 +349,7 @@ renameForm.addEventListener("submit", async (event) => {
     });
     const session = sessions.find((entry) => entry.session_id === id);
     if (session) session.title = newTitle;
-    if (id === sessionId) title.textContent = newTitle;
+    if (session === activeSession) title.textContent = newTitle;
     renameDialog.close();
     renderSessions();
   }, "正在保存…", renameStatus);
@@ -330,19 +371,20 @@ window.addEventListener("scroll", closeSessionMenu);
 window.addEventListener("resize", closeSessionMenu);
 
 async function deleteSession(session) {
-  const name = session.title || "新会话";
+  const name = sessionName(session);
   if (busy || !window.confirm(`删除会话「${name}」及其全部问答记录？此操作无法撤销。`)) return;
 
   const id = session.session_id;
-  const wasActive = id === sessionId;
+  const wasActive = session === activeSession;
   await runAction(async () => {
     await request(sessionPath(id), {method: "DELETE"});
     sessions = sessions.filter((entry) => entry.session_id !== id);
     if (wasActive) resetConversation();
     else renderSessions();
-    await loadSessions();
+    if (nextSessionOffset) nextSessionOffset--;
+    if (!sessions.length && nextSessionOffset === 0) await loadSessions();
   }, "正在删除会话…");
-  if (wasActive && sessionId === null) questionInput.focus();
+  if (wasActive && !activeSession) questionInput.focus();
 }
 
 toggleHistory.addEventListener("click", () => {
@@ -362,10 +404,10 @@ newSession.addEventListener("click", () => {
   questionInput.focus();
 });
 
-moreSessions.addEventListener("click", () => runAction(() => loadSessions(sessions.length)));
+moreSessions.addEventListener("click", () => runAction(loadSessions));
 
 older.addEventListener("click", () => runAction(async () => {
-  const data = await request(turnsPath(sessionId) + "?before_id=" + beforeId);
+  const data = await request(turnsPath(activeSession.session_id) + "?before_id=" + beforeId);
   const previousHeight = transcript.scrollHeight;
   turns.prepend(...data.turns.map(turnElement));
   beforeId = data.next_before_id;
@@ -380,48 +422,71 @@ questionInput.addEventListener("keydown", (event) => {
   if (!event.repeat && !send.disabled) composer.requestSubmit(send);
 });
 
-composer.addEventListener("submit", (event) => {
+composer.addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = questionInput.value.trim();
-  if (!question) return;
-  runAction(async () => {
-    const pending = turnElement({question});
-    const reply = addReplyProgress(pending);
-    turns.append(pending);
-    emptyChat.hidden = true;
-    questionInput.value = "";
-    scrollToLatestTurn();
+  if (!question || busy || activeSession?.task) return;
 
-    let turn;
-    try {
-      if (retryTask?.question !== question) {
-        retryTask = null;
-        const {task_id} = await request(sessionId ? turnsPath(sessionId) : "/turns", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({question}),
-        });
-        retryTask = {question, task_id};
+  // 每个会话保留自己的消息元素，切走后仍由原来的 SSE 连接更新。
+  const session = activeSession ?? {};
+  if (!activeSession) sessions.unshift(session);
+  const pending = turnElement({question});
+  const reply = addReplyProgress(pending);
+  const task = {
+    question,
+    firstTurn: !session.session_id,
+    element: pending,
+    taskId: session.failure?.question === question ? session.failure.taskId : null,
+  };
+  delete session.failure;
+  session.task = task;
+  setActiveSession(session);
+  showStatus("");
+  turns.append(pending);
+  emptyChat.hidden = true;
+  questionInput.value = "";
+  scrollToLatestTurn();
+
+  try {
+    if (!task.taskId) {
+      const accepted = await request(task.firstTurn ? "/turns" : turnsPath(session.session_id), {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({question}),
+      });
+      task.taskId = accepted.task_id;
+      if (task.firstTurn) {
+        session.session_id = accepted.session_id;
+        if (session === activeSession) window.history.replaceState(null, "", "#" + session.session_id);
       }
-
-      reply.label.textContent = "等待处理";
-      const result = await waitForTask(retryTask.task_id, reply);
-      retryTask = null;
-      if (result.status === "failed") throw new Error(result.message);
-      turn = result.turn;
-    } catch (error) {
-      pending.remove();
-      emptyChat.hidden = turns.childElementCount > 0;
-      questionInput.value = question;
-      throw error;
     }
 
-    if (!sessionId) setActiveSession(turn.session_id);
-    pending.replaceWith(turnElement(turn));
-    scrollToLatestTurn();
-    await loadSessions();
-    title.textContent = sessions.find((session) => session.session_id === sessionId)?.title || "新会话";
-  });
+    reply.label.textContent = "等待处理";
+    const result = await waitForTask(task.taskId, reply);
+    if (result.status === "failed") {
+      task.taskId = null;
+      throw new Error(result.message);
+    }
+    task.element = turnElement(result.turn);
+    session.title ||= question.slice(0, 60);
+    sessions = [session, ...sessions.filter(entry => entry !== session)];
+    if (session === activeSession) {
+      pending.replaceWith(task.element);
+      scrollToLatestTurn();
+    }
+  } catch (error) {
+    task.element = null;
+    session.failure = {question, taskId: task.taskId, message: error.message};
+    if (session === activeSession) {
+      pending.remove();
+      emptyChat.hidden = turns.childElementCount > 0;
+      restoreInput(session);
+    }
+  } finally {
+    delete session.task;
+    renderSessions();
+    updateComposer();
+  }
 });
 
 export function showChat() {
@@ -431,8 +496,8 @@ export function showChat() {
   initialized = true;
   void runAction(async () => {
     await loadSessions();
-    const requestedSession = window.location.hash.slice(1);
-    const id = requestedSession || sessions[0]?.session_id;
-    if (id) await openSession(id);
+    const id = window.location.hash.slice(1);
+    const session = id ? sessions.find(entry => entry.session_id === id) ?? {session_id: id} : sessions[0];
+    if (session) await openSession(session);
   }, "正在加载会话…");
 }

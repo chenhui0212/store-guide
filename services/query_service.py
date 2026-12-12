@@ -51,7 +51,7 @@ class QueryService:
         state = QueryState(user_id=user_id, session_id=session_id, task_id=task_id, question=question)
         query_task_store.register((user_id, task_id), session_id)
         background_tasks.add_task(self._run_query, state, is_first_turn)
-        return QueryTaskAccepted(task_id=task_id)
+        return QueryTaskAccepted(task_id=task_id, session_id=session_id)
 
     def _run_query(self, state: QueryState, is_first_turn: bool) -> None:
         user_id, session_id, task_id = state["user_id"], state["session_id"], state["task_id"]

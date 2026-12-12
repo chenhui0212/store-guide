@@ -140,6 +140,21 @@ button:disabled { cursor: default; opacity: .6; }
 }
 .session:hover { background: var(--hover); }
 .session[aria-current="true"] { font-weight: 550; color: var(--brand-dark); background: var(--brand-light); }
+.session[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  right: 15px;
+  top: calc(50% - 7px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid #a7d8ce;
+  border-top-color: var(--brand);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .session[aria-busy="true"]::after { animation: session-loading .9s linear infinite; }
+  @keyframes session-loading { to { transform: rotate(360deg); } }
+}
 
 .session-more {
   position: absolute;
