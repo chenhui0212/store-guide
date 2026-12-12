@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="spine" x1="5" y1="8" x2="31" y2="39" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0aad95"/>
+      <stop offset="1" stop-color="#00655e"/>
+    </linearGradient>
+  </defs>
+  <path d="M2 9a1.5 1.5 0 0 1 2-1.42l12 4.1a4 4 0 0 1 2.7 3.79V37L4.1 31.7A3.2 3.2 0 0 1 2 28.68Z" fill="url(#spine)"/>
+  <path d="M21.3 24a4 4 0 0 1 2.67-3.77L38 15.3v13.38a3.2 3.2 0 0 1-2.1 3.02L21.3 37Z" fill="#08786e"/>
+  <path d="m21.3 19.3 14.6-5.22a3.2 3.2 0 0 0 2.1-3.02V7.5L24 12.35a4 4 0 0 0-2.7 3.78Z" fill="#20c2a3"/>
+  <path d="m9 3.2 10.1 3.55a3 3 0 0 0 1.99 0L31 3.2v3.93l-11 3.84L9 7.13Z" fill="#60dac2"/>
+</svg>

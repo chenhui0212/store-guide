@@ -6,10 +6,11 @@ const selectedFiles = document.querySelector('#selected-files');
 const button = document.querySelector('#upload-button');
 const uploadMessage = document.querySelector('#upload-message');
 const tasksEmpty = document.querySelector('#tasks-empty');
-const tasks = document.querySelector('#tasks');
+const taskCount = document.querySelector('#task-count');
 const taskList = document.querySelector('#task-list');
 const taskTemplate = document.querySelector('#task-template');
 const clearCompletedButton = document.querySelector('#clear-completed-tasks');
+const workflow = document.querySelector('.workflow');
 const referenceFlow = document.querySelector('#reference-flow');
 const flowMessage = document.querySelector('#flow-message');
 const taskStorageKey = 'store-guide.ingestion.tasks';
@@ -154,7 +155,7 @@ function playReferenceFlow() {
   stopIngestionPreview();
   const flow = referenceDiagram;
   if (!flow) return;
-  if (reducedMotion.matches || referenceFlow.closest('[hidden]')) {
+  if (!workflow.open || reducedMotion.matches || referenceFlow.closest('[hidden]')) {
     renderReferenceStep(flow, -1);
     return;
   }
@@ -175,6 +176,7 @@ function playReferenceFlow() {
 }
 
 reducedMotion.addEventListener('change', playReferenceFlow);
+workflow.addEventListener('toggle', playReferenceFlow);
 
 async function loadFlow() {
   try {
@@ -193,9 +195,23 @@ async function loadFlow() {
 
 function renderSelection() {
   const files = Array.from(fileInput.files);
-  selectedFiles.replaceChildren(...files.map(file => {
+  selectedFiles.replaceChildren(...files.map((file, index) => {
     const item = document.createElement('li');
-    item.textContent = file.name;
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    name.title = file.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', '移除文件「' + file.name + '」');
+    remove.addEventListener('click', () => {
+      if (fileInput.disabled) return;
+      const remaining = new DataTransfer();
+      files.forEach((entry, i) => { if (i !== index) remaining.items.add(entry); });
+      fileInput.files = remaining.files;
+      renderSelection();
+    });
+    item.append(name, remove);
     return item;
   }));
   uploadSelection.hidden = files.length === 0;
@@ -229,6 +245,10 @@ function showTaskStatus(card, state, message = '') {
 }
 
 function renderTaskStatus(card, task) {
+  if (task.status === 'queued') {
+    showTaskStatus(card, task.status, '文件已上传，正在排队等待导入。');
+    return;
+  }
   const showMessage = task.status === 'failed' || task.status === 'unavailable';
   showTaskStatus(card, task.status, showMessage ? task.message : '');
 }
@@ -269,7 +289,7 @@ function renderTaskTimeline(record) {
 function renderTaskList() {
   closeTaskMenu();
   const entries = [...taskRecords].reverse().sort(([, first], [, second]) => taskPriority(first.task) - taskPriority(second.task));
-  tasks.hidden = entries.length === 0;
+  taskCount.textContent = entries.length;
   tasksEmpty.hidden = entries.length > 0;
   clearCompletedButton.disabled = !entries.some(([, record]) => record.task.status === 'succeeded');
 
@@ -553,6 +573,7 @@ export function showIngestion() {
   }
 
   initialized = true;
+  workflow.open = !verticalFlow.matches;
   restoreTasks();
   void loadFlow();
 }

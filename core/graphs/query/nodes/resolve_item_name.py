@@ -15,10 +15,10 @@ from infrastructure.storage.milvus_embedding_store import get_embedding_store_cl
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from prompts.query_prompts import ITEM_MENTIONS_SYSTEM_PROMPT, ITEM_MENTIONS_USER_PROMPT
 
-# 匹配包含字母和至少两位连续数字的完整型号
+# 匹配含字母和至少两位连续数字的型号，允许连字符。
 _MODEL_NUMBER = re.compile(
     r"(?<![a-z0-9])(?=[a-z0-9-]*[a-z])(?=[a-z0-9-]*[0-9]{2})"
-    r"[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]+gen[ \t]*[0-9]+(?![a-z0-9-]))?",
+    r"[a-z0-9]+(?:-[a-z0-9]+)*",
     re.IGNORECASE | re.ASCII,
 )
 

@@ -1,10 +1,10 @@
-import {showChat} from "./chat.js?v=8";
-import {showIngestion, hideIngestion} from "./upload.js?v=23";
+import {showChat} from "./chat.js?v=9";
+import {showIngestion, hideIngestion} from "./upload.js?v=24";
 
 const tabList = document.querySelector(".workspace-tabs");
 const tabs = [...tabList.querySelectorAll(".workspace-tab")];
-const sessionSidebar = document.querySelector("#session-sidebar");
-const compactTabs = window.matchMedia("(max-width: 680px)");
+const help = document.querySelector("#help-dialog");
+document.querySelector("#open-help").addEventListener("click", () => help.showModal());
 
 function openTab(tab) {
   const wasHidden = document.getElementById(tab.getAttribute("aria-controls")).hidden;
@@ -16,7 +16,7 @@ function openTab(tab) {
   }
 
   const isIngestion = tab.dataset.view === "ingestion";
-  sessionSidebar.hidden = isIngestion;
+  document.title = tab.textContent.trim() + " · 店铺指南";
   const url = new URL(window.location.href);
   if (isIngestion) url.searchParams.set("view", "ingestion");
   else url.searchParams.delete("view");
@@ -30,21 +30,14 @@ function openTab(tab) {
   }
 }
 
-function updateTabOrientation() {
-  tabList.setAttribute("aria-orientation", compactTabs.matches ? "horizontal" : "vertical");
-}
-
 for (const tab of tabs) tab.addEventListener("click", () => openTab(tab));
-compactTabs.addEventListener("change", updateTabOrientation);
 
 tabList.addEventListener("keydown", (event) => {
   const current = tabs.indexOf(event.target);
   if (current < 0) return;
-  const previous = compactTabs.matches ? "ArrowLeft" : "ArrowUp";
-  const next = compactTabs.matches ? "ArrowRight" : "ArrowDown";
   let index;
-  if (event.key === previous) index = (current + tabs.length - 1) % tabs.length;
-  else if (event.key === next) index = (current + 1) % tabs.length;
+  if (event.key === "ArrowLeft") index = (current + tabs.length - 1) % tabs.length;
+  else if (event.key === "ArrowRight") index = (current + 1) % tabs.length;
   else if (event.key === "Home") index = 0;
   else if (event.key === "End") index = tabs.length - 1;
   else return;
@@ -54,6 +47,5 @@ tabList.addEventListener("keydown", (event) => {
   tabs[index].focus();
 });
 
-updateTabOrientation();
 const initialView = new URLSearchParams(window.location.search).get("view");
 openTab(tabs.find((tab) => tab.dataset.view === initialView) ?? tabs[0]);

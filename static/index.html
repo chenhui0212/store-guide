@@ -4,62 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>店铺指南</title>
-  <link rel="stylesheet" href="/workspace.css?v=22">
-  <script type="module" src="/workspace.js?v=25"></script>
+  <link rel="icon" href="/guide.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/workspace.css?v=23">
+  <script type="module" src="/workspace.js?v=26"></script>
 </head>
 <body>
-  <main>
-    <header class="page-header">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 19V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12" />
-          <path d="M9 7h6m-6 4h6" />
+  <header class="page-header">
+    <h1><img src="/guide.svg" width="32" height="32" alt="">店铺指南</h1>
+    <div class="workspace-tabs" role="tablist" aria-label="工作区">
+      <button type="button" class="workspace-tab" id="chat-tab" role="tab" aria-controls="chat-view" aria-selected="true" data-view="chat">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 18h10a3 3 0 0 0 3-3V6.5a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3V20a.7.7 0 0 0 1.1.57Z"/>
+          <path d="M7.5 8.5h9m-9 4.5H13"/>
         </svg>
-      </span>
-      <h1>店铺指南</h1>
-    </header>
-    <div class="workspace-layout">
-      <aside class="sidebar" aria-label="工作区导航">
-        <div class="workspace-tabs" role="tablist" aria-label="功能切换" aria-orientation="vertical">
-          <button type="button" class="workspace-tab" id="chat-tab" role="tab" aria-controls="chat-view" aria-selected="true" data-view="chat">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 18l-4 3v-6a3 3 0 0 1-1-2V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8Z" />
-              <path d="M8 8h8m-8 4h5" />
-            </svg>
-            商品问答
+        商品问答
+      </button>
+      <button type="button" class="workspace-tab" id="ingestion-tab" role="tab" aria-controls="ingestion-view" aria-selected="false" tabindex="-1" data-view="ingestion">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13.5 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5L13.5 3Z"/>
+          <path d="M13 3v5a2 2 0 0 0 2 2h5m-8 7v-5m-2.5 2.5L12 12l2.5 2.5"/>
+        </svg>
+        文档导入
+      </button>
+    </div>
+    <button type="button" class="help-button" id="open-help" aria-label="使用帮助" aria-haspopup="dialog">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.25"/>
+        <path d="M9 9a3 3 0 1 1 4.7 2.45C12.6 12.2 12 12.5 12 14m0 2.7v.05"/>
+      </svg>
+      <span>使用帮助</span>
+    </button>
+  </header>
+  <main>
+    <section class="chat-view" id="chat-view" role="tabpanel" aria-labelledby="chat-tab">
+      <aside class="sidebar" aria-label="会话">
+        <div class="session-tools">
+          <button type="button" class="new-session" id="new-session">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            新建会话
           </button>
-          <button type="button" class="workspace-tab" id="ingestion-tab" role="tab" aria-controls="ingestion-view" aria-selected="false" tabindex="-1" data-view="ingestion">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6" />
-              <path d="M12 17v-6m-3 3 3-3 3 3" />
+          <button type="button" id="toggle-history" aria-controls="session-sidebar" aria-expanded="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>
             </svg>
-            文档导入
+            会话记录
           </button>
         </div>
         <div class="session-sidebar" id="session-sidebar" aria-label="会话列表" role="group">
-          <button type="button" class="new-session" id="new-session">
-            <span class="new-session-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
-                <path d="M12 5.5v13M5.5 12h13" />
-              </svg>
-            </span>
-            新建会话
-          </button>
-          <p id="empty-sessions" class="muted" hidden>暂无历史会话</p>
           <ul id="sessions"></ul>
           <button type="button" id="more-sessions" class="secondary" hidden>更多会话</button>
         </div>
       </aside>
-      <section class="conversation workspace-card" id="chat-view" role="tabpanel" aria-labelledby="chat-tab">
-        <h2 class="panel-heading" id="conversation-title">新会话</h2>
+      <div class="conversation">
+        <h2 id="conversation-title">新会话</h2>
         <div class="transcript" id="transcript">
           <button type="button" id="older" class="secondary" hidden>加载更早的消息</button>
-          <p id="empty-chat" class="muted">可以询问商品规格、使用方法或故障排查。</p>
+          <div id="empty-chat">
+            <img src="/guide.svg" width="54" height="54" alt="">
+            <h2>想了解哪款商品？</h2>
+            <p>查商品规格、了解使用方法，或排查常见故障。</p>
+          </div>
           <div id="turns" aria-live="polite"></div>
         </div>
         <form id="composer">
           <div class="composer-input">
-            <textarea id="question" aria-label="问题" placeholder="请输入你的问题" enterkeyhint="send" maxlength="4000" required></textarea>
+            <textarea id="question" aria-label="问题" placeholder="输入商品名称或型号，提出问题…" rows="2" enterkeyhint="send" maxlength="4000" required></textarea>
+            <span class="composer-hint">Enter 发送<span>Shift + Enter 换行</span></span>
             <button type="submit" class="primary" id="send" aria-label="发送" aria-keyshortcuts="Enter">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 19V5m-6 6 6-6 6 6" />
@@ -67,53 +77,100 @@
             </button>
           </div>
           <p id="status" class="muted" role="status"></p>
-        </form>
-      </section>
-      <section id="ingestion-view" class="ingestion-view" role="tabpanel" aria-labelledby="ingestion-tab" hidden>
-        <section class="upload-panel workspace-card" aria-labelledby="upload-heading">
-          <h2 id="upload-heading" class="panel-heading">上传文件</h2>
-          <div class="upload-body">
-            <form id="upload-form" action="/api/v1/ingestion/tasks" method="post" enctype="multipart/form-data">
-              <input id="file" class="file-input" name="file" type="file" accept=".pdf,.docx,.md" aria-describedby="file-help" multiple required>
-              <label id="drop-zone" class="drop-zone" for="file">
-                <span class="drop-icon" aria-hidden="true">↑</span>
-                <strong>点击选择文件，或拖到这里</strong>
-                <span id="file-help">PDF、Word（.docx）、Markdown（.md）均可多选</span>
-              </label>
-              <div id="upload-selection" class="upload-selection" hidden>
-                <ul id="selected-files" aria-label="已选文件"></ul>
-                <button id="upload-button" class="primary" type="submit">上传并导入</button>
-              </div>
-            </form>
-            <p id="upload-message" role="status"></p>
-
-            <section class="workflow" aria-labelledby="workflow-heading">
-              <h3 id="workflow-heading" class="section-heading">导入流程</h3>
-              <p id="flow-message" role="status">正在加载导入流程…</p>
-              <div id="reference-flow" class="flow-diagram">
-                <svg class="flow-lines" aria-hidden="true"></svg>
-                <ol class="flow-steps" aria-label="导入流程示意">
-                  <li class="flow-step" data-upload-step data-state="pending">
-                    <span class="flow-dot" aria-hidden="true"></span>
-                    <span class="flow-label">上传文件</span>
-                  </li>
-                </ol>
-              </div>
-            </section>
+          <div class="examples" role="group" aria-label="填入示例问题">
+            <button type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6-12 12-6-6Zm4-4 2 2m1-5 2 2m1-5 2 2M4.5 13.5l2 2"/></svg>
+              RS-12 万用表的尺寸是多少？
+            </button>
+            <button type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H4zM2 20h20M9 9h6m-6 4h3"/></svg>
+              擎云 L540 如何调节音量？
+            </button>
+            <button type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a10.5 10.5 0 0 1 14 0m-11 4a6.5 6.5 0 0 1 8 0M12 20v.1"/></svg>
+              LA2608 如何连接网络？
+            </button>
           </div>
+        </form>
+      </div>
+    </section>
+    <section id="ingestion-view" class="ingestion-view" role="tabpanel" aria-labelledby="ingestion-tab" hidden>
+      <div class="ingestion-content">
+        <header class="ingestion-heading">
+          <h2 id="upload-heading">文档导入</h2>
+          <p>将商品手册导入知识库，完成后即可在商品问答中查询。</p>
+        </header>
+        <section class="upload-panel workspace-card" aria-labelledby="upload-heading">
+          <form id="upload-form" action="/api/v1/ingestion/tasks" method="post" enctype="multipart/form-data">
+            <input id="file" class="file-input" name="file" type="file" accept=".pdf,.docx,.md" aria-describedby="file-help" multiple required>
+            <label id="drop-zone" class="drop-zone" for="file">
+              <svg class="drop-icon" viewBox="0 0 64 58" fill="none" aria-hidden="true">
+                <path d="M6 17a4 4 0 0 1 4-4h16l6 6h22a4 4 0 0 1 4 4v25H6Z" fill="#0c8b7b"/>
+                <rect x="14" y="6" width="36" height="40" rx="4" fill="white" stroke="#90cfc3" stroke-width="1.5" transform="rotate(-8 32 26)"/>
+                <path d="M4 26q0-3 3-3h50q3 0 3 3l-3 23q-.5 3-4 3H11q-3.5 0-4-3Z" fill="#43bfaa"/>
+                <path d="M32 44V31m-6 6 6-6 6 6" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <strong>拖放文件到这里，或<span>点击选择文件</span></strong>
+              <span id="file-help">支持批量上传 PDF、Word（.docx）和 Markdown（.md）文件</span>
+            </label>
+            <div id="upload-selection" class="upload-selection" hidden>
+              <ul id="selected-files" aria-label="已选文件"></ul>
+              <button id="upload-button" class="primary" type="submit">上传并导入</button>
+            </div>
+          </form>
+          <p id="upload-message" role="status"></p>
+
+          <details class="workflow" open>
+            <summary class="section-heading">
+              导入流程示意
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <p id="flow-message" role="status">正在加载导入流程…</p>
+            <div id="reference-flow" class="flow-diagram">
+              <svg class="flow-lines" aria-hidden="true"></svg>
+              <ol class="flow-steps" aria-label="导入流程示意">
+                <li class="flow-step" data-upload-step data-state="pending">
+                  <span class="flow-dot" aria-hidden="true"></span>
+                  <span class="flow-label">上传文件</span>
+                </li>
+              </ol>
+            </div>
+          </details>
         </section>
 
-        <p id="tasks-empty">上传文件后，可在此跟进导入任务。</p>
-        <section id="tasks" aria-labelledby="tasks-heading" hidden>
+        <section id="tasks" aria-labelledby="tasks-heading">
           <div class="task-section-header">
-            <h2 id="tasks-heading">导入任务</h2>
-            <button type="button" class="secondary" id="clear-completed-tasks" disabled>清理已完成</button>
+            <h3 id="tasks-heading" class="section-heading">导入任务<span id="task-count">0</span></h3>
+            <button type="button" class="secondary" id="clear-completed-tasks" disabled>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6h18M9 6V3h6v3m-10 0 1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14m-9 4v7m4-7v7"/>
+              </svg>
+              清理已完成
+            </button>
           </div>
+          <p id="tasks-empty">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 14 5.5 5h13l3.5 9v5H2Zm0 0h6l1.5 2h5l1.5-2h6"/>
+            </svg>
+            暂无导入任务
+          </p>
           <div id="task-list"></div>
         </section>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <form method="dialog">
+      <h2 id="help-title">使用帮助</h2>
+      <h3>如何导入商品手册？</h3>
+      <p>在「文档导入」选择一个或多个文件，点击「上传并导入」。下方的任务卡片会显示每个文件的实际进度，向上滚动可查看已完成的步骤。</p>
+      <h3>如何查询商品？</h3>
+      <p>在「商品问答」输入商品名称或型号和问题。出现候选商品时，按提示回复编号。继续在同一会话中提问即可追问细节。</p>
+      <h3>如何管理记录？</h3>
+      <p>通过会话或任务右侧的「⋯」打开操作菜单。清理已完成的任务仅移除本页记录，已导入的商品资料仍可查询。</p>
+      <button type="submit" class="primary">知道了</button>
+    </form>
+  </dialog>
   <template id="session-actions-template">
     <button type="button" class="session-more"><span aria-hidden="true">⋯</span></button>
     <div class="session-menu" popover>

@@ -1,8 +1,9 @@
 const chatView = document.querySelector("#chat-view");
 const sessionsList = document.querySelector("#sessions");
-const emptySessions = document.querySelector("#empty-sessions");
 const moreSessions = document.querySelector("#more-sessions");
 const newSession = document.querySelector("#new-session");
+const toggleHistory = document.querySelector("#toggle-history");
+const examples = document.querySelectorAll(".examples button");
 const title = document.querySelector("#conversation-title");
 const transcript = document.querySelector("#transcript");
 const older = document.querySelector("#older");
@@ -67,7 +68,7 @@ async function runAction(action, message = "", target = statusMessage) {
 }
 
 function setDisabled(disabled) {
-  const controls = [newSession, moreSessions, older, questionInput, send, ...renameForm.elements];
+  const controls = [newSession, moreSessions, older, questionInput, send, ...examples, ...renameForm.elements];
   for (const control of [...controls, ...sessionsList.querySelectorAll("button")]) {
     control.disabled = disabled;
   }
@@ -117,12 +118,12 @@ function renderSessions() {
     const name = document.createElement("span");
     name.className = "session-name";
     name.textContent = session.title || "新会话";
+    button.title = name.textContent;
     button.append(name);
 
     item.append(button, createSessionActions(session, name.textContent));
     sessionsList.append(item);
   }
-  emptySessions.hidden = sessions.length > 0;
   moreSessions.hidden = !hasMoreSessions;
 }
 
@@ -252,6 +253,7 @@ function waitForTask(taskId, {label, preview, indicator}) {
 
 function setActiveSession(id) {
   sessionId = id;
+  toggleHistory.setAttribute("aria-expanded", "false");
   const url = id ? "#" + id : window.location.pathname + window.location.search;
   window.history.replaceState(null, "", url);
   title.textContent = sessions.find((session) => session.session_id === id)?.title || "新会话";
@@ -341,6 +343,17 @@ async function deleteSession(session) {
     await loadSessions();
   }, "正在删除会话…");
   if (wasActive && sessionId === null) questionInput.focus();
+}
+
+toggleHistory.addEventListener("click", () => {
+  toggleHistory.setAttribute("aria-expanded", String(toggleHistory.getAttribute("aria-expanded") !== "true"));
+});
+
+for (const example of examples) {
+  example.addEventListener("click", () => {
+    questionInput.value = example.textContent.trim();
+    questionInput.focus();
+  });
 }
 
 newSession.addEventListener("click", () => {
