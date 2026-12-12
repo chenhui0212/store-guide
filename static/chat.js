@@ -18,6 +18,7 @@ const renameDialog = document.querySelector("#rename-dialog");
 const renameForm = document.querySelector("#rename-form");
 const renameInput = document.querySelector("#rename-title");
 const renameStatus = document.querySelector("#rename-status");
+const taskStorageKey = "store-guide.query.tasks";
 
 let sessions = [];
 let nextSessionOffset = 0;
@@ -40,7 +41,9 @@ async function request(path, options) {
   const response = await fetch("/api/v1/query" + path, options);
   const data = await response.json();
   if (!response.ok || data.code !== "success") {
-    throw new Error(data.message || "请求失败，请重试。");
+    const error = new Error(data.message || "请求失败，请重试。");
+    error.code = data.code;
+    throw error;
   }
   return data;
 }
@@ -149,6 +152,51 @@ async function loadSessions() {
   nextSessionOffset = data.has_more ? nextSessionOffset + data.sessions.length : null;
   const existing = new Set(sessions.map(session => session.session_id));
   sessions.push(...data.sessions.filter(session => !existing.has(session.session_id)));
+  renderSessions();
+}
+
+function saveTasks() {
+  const records = [];
+  for (const session of sessions) {
+    // 连接中断后仍可用原任务编号重连。
+    const task = session.task ?? session.failure;
+    if (!task?.taskId) continue;
+    records.push({
+      session_id: session.session_id,
+      task_id: task.taskId,
+      question: task.question,
+      firstTurn: task.firstTurn,
+    });
+  }
+  try {
+    if (records.length) sessionStorage.setItem(taskStorageKey, JSON.stringify(records));
+    else sessionStorage.removeItem(taskStorageKey);
+  } catch {
+    // 浏览器限制存储时，当前页面仍可正常接收回复。
+  }
+}
+
+function restoreTasks() {
+  let records;
+  try {
+    records = JSON.parse(sessionStorage.getItem(taskStorageKey) ?? "[]");
+  } catch {
+    return;
+  }
+  if (!Array.isArray(records) || !records.length) return;
+
+  for (const record of records) {
+    const {session_id, task_id, question, firstTurn} = record ?? {};
+    if (typeof session_id !== "string" || !session_id || typeof task_id !== "string" || !task_id
+        || typeof question !== "string" || typeof firstTurn !== "boolean") continue;
+    // 会话可能尚未写入，或不在历史列表的第一页。
+    let session = sessions.find(entry => entry.session_id === session_id);
+    if (!session) {
+      session = {session_id};
+      sessions.unshift(session);
+    }
+    if (!session.task) startTask(session, {question, taskId: task_id, firstTurn});
+  }
   renderSessions();
 }
 
@@ -300,6 +348,7 @@ async function openSession(session) {
   if (!sessions.includes(session)) sessions.unshift(session);
   if (session.failure?.taskId && data.turns.some(turn => turn.task_id === session.failure.taskId)) {
     delete session.failure;
+    saveTasks();
   }
   setActiveSession(session);
   turns.replaceChildren(...data.turns.map(turnElement));
@@ -379,6 +428,7 @@ async function deleteSession(session) {
   await runAction(async () => {
     await request(sessionPath(id), {method: "DELETE"});
     sessions = sessions.filter((entry) => entry.session_id !== id);
+    saveTasks();
     if (wasActive) resetConversation();
     else renderSessions();
     if (nextSessionOffset) nextSessionOffset--;
@@ -422,31 +472,37 @@ questionInput.addEventListener("keydown", (event) => {
   if (!event.repeat && !send.disabled) composer.requestSubmit(send);
 });
 
-composer.addEventListener("submit", async (event) => {
+composer.addEventListener("submit", (event) => {
   event.preventDefault();
   const question = questionInput.value.trim();
   if (!question || busy || activeSession?.task) return;
 
-  // 每个会话保留自己的消息元素，切走后仍由原来的 SSE 连接更新。
   const session = activeSession ?? {};
   if (!activeSession) sessions.unshift(session);
-  const pending = turnElement({question});
-  const reply = addReplyProgress(pending);
-  const task = {
-    question,
-    firstTurn: !session.session_id,
-    element: pending,
-    taskId: session.failure?.question === question ? session.failure.taskId : null,
-  };
-  delete session.failure;
-  session.task = task;
+  const retry = session.failure?.question === question && session.failure.taskId;
+  const pending = startTask(session, retry ? session.failure : {question, firstTurn: !session.session_id});
   setActiveSession(session);
   showStatus("");
   turns.append(pending);
   emptyChat.hidden = true;
   questionInput.value = "";
   scrollToLatestTurn();
+});
 
+// 每个会话保留自己的消息元素，切走后仍由原来的 SSE 连接更新。
+function startTask(session, {question, firstTurn, taskId}) {
+  const pending = turnElement({question});
+  session.task = {question, firstTurn, taskId, element: pending};
+  delete session.failure;
+  void trackTask(session);
+  return pending;
+}
+
+async function trackTask(session) {
+  const task = session.task;
+  const {question, firstTurn, element: pending} = task;
+  const reply = addReplyProgress(pending);
+  let result;
   try {
     if (!task.taskId) {
       const accepted = await request(task.firstTurn ? "/turns" : turnsPath(session.session_id), {
@@ -459,15 +515,19 @@ composer.addEventListener("submit", async (event) => {
         session.session_id = accepted.session_id;
         if (session === activeSession) window.history.replaceState(null, "", "#" + session.session_id);
       }
+      saveTasks();
     }
 
     reply.label.textContent = "等待处理";
-    const result = await waitForTask(task.taskId, reply);
-    if (result.status === "failed") {
-      task.taskId = null;
-      throw new Error(result.message);
+    result = await waitForTask(task.taskId, reply);
+    let turn = result.turn;
+    if (result.code === "query_task_not_found") {
+      // 任务已过期或服务已重启，回答可能已经保存到历史记录。
+      const history = await request(turnsPath(session.session_id));
+      turn = history.turns.find(entry => entry.task_id === task.taskId);
     }
-    task.element = turnElement(result.turn);
+    if (!turn) throw new Error(result.message);
+    task.element = turnElement(turn);
     session.title ||= question.slice(0, 60);
     sessions = [session, ...sessions.filter(entry => entry !== session)];
     if (session === activeSession) {
@@ -476,7 +536,8 @@ composer.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     task.element = null;
-    session.failure = {question, taskId: task.taskId, message: error.message};
+    if (error.code === "chat_session_not_found") session.session_id = null;
+    session.failure = {question, firstTurn, taskId: result ? null : task.taskId, message: error.message};
     if (session === activeSession) {
       pending.remove();
       emptyChat.hidden = turns.childElementCount > 0;
@@ -484,10 +545,11 @@ composer.addEventListener("submit", async (event) => {
     }
   } finally {
     delete session.task;
+    saveTasks();
     renderSessions();
     updateComposer();
   }
-});
+}
 
 export function showChat() {
   if (scrollOnShow) scrollToLatestTurn();
@@ -496,6 +558,7 @@ export function showChat() {
   initialized = true;
   void runAction(async () => {
     await loadSessions();
+    restoreTasks();
     const id = window.location.hash.slice(1);
     const session = id ? sessions.find(entry => entry.session_id === id) ?? {session_id: id} : sessions[0];
     if (session) await openSession(session);
