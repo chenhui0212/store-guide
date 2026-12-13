@@ -19,10 +19,8 @@ export function upload(file) {
 
 export function getTask(id) {
   // 失败状态也带有已完成节点，仍需展示已执行的进度。
-  return request(taskUrl(id), {
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-  }, data => data.code === "success" || data.status === "failed" || data.code === "task_not_found");
+  return request(taskUrl(id), {cache: "no-store"},
+    data => data.code === "success" || data.status === "failed" || data.code === "task_not_found");
 }
 
 export function cancelTask(id) {

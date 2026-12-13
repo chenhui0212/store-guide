@@ -1,5 +1,5 @@
 import {readRecords, saveRecords} from "../shared/storage.js";
-import {subscribe} from "./api.js";
+import {listTurns, subscribe} from "./api.js";
 
 const taskStorageKey = "store-guide.query.tasks";
 
@@ -27,8 +27,26 @@ export function savedTasks() {
   });
 }
 
+export async function resolveTurn({session_id, task}, reply) {
+  const result = await waitForTask(task.taskId, reply);
+  if (result.turn) return result.turn;
+
+  // 任务过期或读取结果失败时，回答可能已写入会话。
+  if (result.code === "query_task_not_found" || result.code === "chat_storage_error") {
+    const history = await listTurns(session_id);
+    const turn = history.turns.find(entry => entry.task_id === task.taskId);
+    if (turn) return turn;
+  }
+
+  // 只有确认任务失败或历史中没有回答，才允许重新提交。连接和查询异常保留原编号。
+  task.taskId = null;
+  const error = new Error(result.message || "回复生成失败，请重试。");
+  error.code = result.code;
+  throw error;
+}
+
 // 每个任务独立持有 SSE 连接，重连时服务端会先下发完整预览。
-export function waitForTask(taskId, reply) {
+function waitForTask(taskId, reply) {
   return new Promise((resolve, reject) => {
     const source = subscribe(taskId);
     let answer = "";

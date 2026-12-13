@@ -1,13 +1,14 @@
 import * as api from "./api.js";
 import * as conversation from "./conversation.js";
 import {createSidebar, sessionName} from "./sidebar.js";
-import {savedTasks, saveTasks, waitForTask} from "./tasks.js";
+import {resolveTurn, savedTasks, saveTasks} from "./tasks.js";
 
 let sessions = [];
 let nextSessionOffset = 0;
 let activeSession = null;
 let beforeId = null;
 let busy = false;
+let tasksRestored = false;
 let initialized = false;
 
 const sidebar = createSidebar({
@@ -52,11 +53,22 @@ async function runAction(action, message = "", target) {
 }
 
 async function loadSessions() {
-  // 只按服务端返回的条数翻页，避免尚未创建的会话挤掉历史记录。
   const data = await api.listSessions(nextSessionOffset);
+  const existing = new Map(sessions.map(session => [session.session_id, session]));
+  const page = [];
+  for (const session of data.sessions) {
+    const local = existing.get(session.session_id);
+    if (local) {
+      // 首次加载按服务端顺序排列，复用正在接收 SSE 的会话对象。
+      if (nextSessionOffset > 0) continue;
+      existing.delete(session.session_id);
+      local.title = session.title || local.title;
+    }
+    page.push(local ?? session);
+  }
+  sessions = [...existing.values(), ...page];
   nextSessionOffset = data.has_more ? nextSessionOffset + data.sessions.length : null;
-  const existing = new Set(sessions.map(session => session.session_id));
-  sessions.push(...data.sessions.filter(session => !existing.has(session.session_id)));
+  if (activeSession) conversation.setTitle(sessionName(activeSession));
   renderSessions();
 }
 
@@ -168,31 +180,25 @@ function startTask(session, {question, firstTurn, taskId}) {
   return pending;
 }
 
+async function submitTask(session) {
+  const {task} = session;
+  const accepted = await api.ask(task.firstTurn ? null : session.session_id, task.question);
+  task.taskId = accepted.task_id;
+  if (task.firstTurn) {
+    session.session_id = accepted.session_id;
+    if (session === activeSession) window.history.replaceState(null, "", "#" + session.session_id);
+  }
+  saveTasks(sessions);
+}
+
 async function trackTask(session) {
-  const task = session.task;
+  const {task} = session;
   const {question, firstTurn, element: pending} = task;
   const reply = conversation.addReplyProgress(pending);
-  let result;
   try {
-    if (!task.taskId) {
-      const accepted = await api.ask(firstTurn ? null : session.session_id, question);
-      task.taskId = accepted.task_id;
-      if (firstTurn) {
-        session.session_id = accepted.session_id;
-        if (session === activeSession) window.history.replaceState(null, "", "#" + session.session_id);
-      }
-      saveTasks(sessions);
-    }
-
+    if (!task.taskId) await submitTask(session);
     reply.status("等待处理");
-    result = await waitForTask(task.taskId, reply);
-    let turn = result.turn;
-    if (result.code === "query_task_not_found") {
-      // 服务重启或任务过期后，已保存的回答仍可从历史记录恢复。
-      const history = await api.listTurns(session.session_id);
-      turn = history.turns.find(entry => entry.task_id === task.taskId);
-    }
-    if (!turn) throw new Error(result.message);
+    const turn = await resolveTurn(session, reply);
     task.element = conversation.turnElement(turn);
     session.title ||= question.slice(0, 60);
     sessions = [session, ...sessions.filter(entry => entry !== session)];
@@ -202,8 +208,11 @@ async function trackTask(session) {
     }
   } catch (error) {
     task.element = null;
-    if (error.code === "chat_session_not_found") session.session_id = null;
-    session.failure = {question, firstTurn, taskId: result ? null : task.taskId, message: error.message};
+    if (error.code === "chat_session_not_found") {
+      session.session_id = null;
+      task.taskId = null;
+    }
+    session.failure = {question, firstTurn, taskId: task.taskId, message: error.message};
     if (session === activeSession) {
       conversation.removePending(pending);
       restoreInput(session);
@@ -216,15 +225,24 @@ async function trackTask(session) {
   }
 }
 
-export function showChat() {
+export async function showChat() {
   conversation.resumeScroll();
-  if (initialized) return;
-  initialized = true;
-  void runAction(async () => {
-    await loadSessions();
+  if (initialized || busy) return;
+  if (!tasksRestored) {
     restoreTasks();
+    tasksRestored = true;
+    renderSessions();
+  }
+
+  // 列表加载失败仍可打开本地任务，再次进入时只补加载失败的部分。
+  const loaded = nextSessionOffset !== 0 || await runAction(loadSessions, "正在加载会话…");
+  if (!activeSession) {
     const id = window.location.hash.slice(1);
     const session = id ? sessions.find(entry => entry.session_id === id) ?? {session_id: id} : sessions[0];
-    if (session) await openSession(session);
-  }, "正在加载会话…");
+    if (session) {
+      const opened = await runAction(() => openSession(session), "正在加载会话…");
+      if (!opened) return;
+    }
+  }
+  initialized = loaded;
 }

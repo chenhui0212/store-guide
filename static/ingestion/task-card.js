@@ -11,10 +11,6 @@ const taskStatuses = {
   unavailable: {label: "查询失败", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v5m0 3h.01"},
 };
 
-export function isKnownStatus(status) {
-  return Object.hasOwn(taskStatuses, status);
-}
-
 export function createTaskCard(filename, actions) {
   const card = taskTemplate.content.firstElementChild.cloneNode(true);
   const name = card.querySelector(".task-name");

@@ -10,6 +10,7 @@ const selectedFiles = document.querySelector("#selected-files");
 const button = document.querySelector("#upload-button");
 const uploadMessage = document.querySelector("#upload-message");
 let initialized = false;
+let flowRequest;
 
 async function loadFlow() {
   try {
@@ -18,8 +19,16 @@ async function loadFlow() {
     showFlow(edges, labels);
     setNodeLabels(labels);
   } catch {
+    flowRequest = null;
     showFlowError();
   }
+}
+
+function setSelectedFiles(files) {
+  const selection = new DataTransfer();
+  for (const file of files) selection.items.add(file);
+  fileInput.files = selection.files;
+  renderSelection();
 }
 
 function renderSelection() {
@@ -35,10 +44,7 @@ function renderSelection() {
     remove.setAttribute("aria-label", "移除文件「" + file.name + "」");
     remove.addEventListener("click", () => {
       if (fileInput.disabled) return;
-      const remaining = new DataTransfer();
-      files.forEach((entry, i) => { if (i !== index) remaining.items.add(entry); });
-      fileInput.files = remaining.files;
-      renderSelection();
+      setSelectedFiles(files.filter((_, i) => i !== index));
     });
     item.append(name, remove);
     return item;
@@ -86,19 +92,16 @@ form.addEventListener("submit", async event => {
     for (const [index, file] of files.entries()) {
       showUploadMessage(`正在上传 ${index + 1}/${files.length} · ${file.name}`);
       const error = await uploadFile(file);
-      if (error) {
-        failures.push(`${file.name} · ${error}`);
-      }
+      if (error) failures.push({file, error});
     }
 
-    const accepted = files.length - failures.length;
-    if (accepted > 0) {
+    if (failures.length) {
+      setSelectedFiles(failures.map(({file}) => file));
+      const messages = failures.map(({file, error}) => `${file.name} · ${error}`);
+      showUploadMessage([`已提交 ${files.length - failures.length}/${files.length} 个文件`, ...messages].join("\n"), true);
+    } else {
       form.reset();
       renderSelection();
-    }
-    if (failures.length > 0) {
-      showUploadMessage([`已提交 ${accepted}/${files.length} 个文件`, ...failures].join("\n"), true);
-    } else {
       showUploadMessage("");
     }
   } finally {
@@ -113,11 +116,10 @@ export function showIngestion() {
   if (initialized) {
     positionTimelines();
     playReferenceFlow();
-    return;
+  } else {
+    initialized = true;
+    initializeFlow();
+    restoreTasks();
   }
-
-  initialized = true;
-  initializeFlow();
-  restoreTasks();
-  void loadFlow();
+  flowRequest ??= loadFlow();
 }
