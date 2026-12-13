@@ -1,5 +1,5 @@
 from pathlib import Path
-from core.graphs.ingestion.nodes.parse_document import parse_document
+from graphs.ingestion.nodes.parse_document import parse_document
 
 
 def test_parse_document_with_pdf():

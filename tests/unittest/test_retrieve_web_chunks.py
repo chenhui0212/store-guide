@@ -1,4 +1,4 @@
-from core.graphs.query.nodes.retrieve_web_chunks import retrieve_web_chunks
+from graphs.query.nodes.retrieve_web_chunks import retrieve_web_chunks
 
 
 def test_retrieve_web_chunks():

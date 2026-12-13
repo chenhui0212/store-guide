@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.graphs.ingestion.nodes.upload_images import upload_images
+from graphs.ingestion.nodes.upload_images import upload_images
 
 
 def test_upload_images_with_pdf():

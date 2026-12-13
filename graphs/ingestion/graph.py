@@ -1,20 +1,20 @@
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from core.graphs.ingestion.nodes.chunk_document import chunk_document
-from core.graphs.ingestion.nodes.embed_document import embed_document
-from core.graphs.ingestion.nodes.identify_item_name import identify_item_name
-from core.graphs.ingestion.nodes.parse_document import parse_document
-from core.graphs.ingestion.nodes.store_embeddings import store_embeddings
-from core.graphs.ingestion.nodes.summarize_images import summarize_images
-from core.graphs.ingestion.nodes.upload_images import upload_images
-from core.graphs.ingestion.nodes.validate_request import validate_request
-from core.graphs.ingestion.state import IngestionState
+from graphs.ingestion.nodes.chunk_document import chunk_document
+from graphs.ingestion.nodes.embed_document import embed_document
+from graphs.ingestion.nodes.identify_item_name import identify_item_name
+from graphs.ingestion.nodes.parse_document import parse_document
+from graphs.ingestion.nodes.store_embeddings import store_embeddings
+from graphs.ingestion.nodes.summarize_images import summarize_images
+from graphs.ingestion.nodes.upload_images import upload_images
+from graphs.ingestion.nodes.validate_document import validate_document
+from graphs.ingestion.state import IngestionState
 
 
 def build_ingestion_graph() -> CompiledStateGraph:
     builder = StateGraph(IngestionState)
-    builder.add_node("validate_request", validate_request, metadata={"label": "校验文件"})
+    builder.add_node("validate_document", validate_document, metadata={"label": "校验文件"})
     builder.add_node("parse_document", parse_document, metadata={"label": "解析文档"})
     builder.add_node("summarize_images", summarize_images, metadata={"label": "生成图片摘要"})
     builder.add_node("upload_images", upload_images, metadata={"label": "上传图片"})
@@ -23,8 +23,8 @@ def build_ingestion_graph() -> CompiledStateGraph:
     builder.add_node("embed_document", embed_document, metadata={"label": "生成向量"})
     builder.add_node("store_embeddings", store_embeddings, metadata={"label": "写入向量库"})
 
-    builder.add_edge(START, "validate_request")
-    builder.add_edge("validate_request", "parse_document")
+    builder.add_edge(START, "validate_document")
+    builder.add_edge("validate_document", "parse_document")
     builder.add_edge("parse_document", "summarize_images")
     builder.add_edge("summarize_images", "upload_images")
     builder.add_edge("upload_images", "chunk_document")

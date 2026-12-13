@@ -9,7 +9,7 @@ from langchain_core.documents import Document
 from pymilvus import AnnSearchRequest, DataType, MilvusClient, WeightedRanker
 
 import core.config as config
-from infrastructure.models.embedding import embed_func
+from infrastructure.models.embedding import get_embedding_model
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class EmbeddingStoreClient:
 
     def __init__(self) -> None:
-        dense_dimension = embed_func.dim["dense"]
+        dense_dimension = get_embedding_model().dim["dense"]
         self._item_name_collection = config.MILVUS_ITEM_NAME_COLLECTION
         self._chunk_collection = config.MILVUS_CHUNK_COLLECTION
         self._client = _connect_to_database()

@@ -4,8 +4,8 @@ from langchain_core.documents import Document
 
 import core.config as config
 from core.exceptions import ConfigurationError, RerankError
-from core.graphs.query.events import report_query_progress
-from core.graphs.query.state import QueryState
+from graphs.query.events import report_query_progress
+from graphs.query.state import QueryState
 from infrastructure.models.rerank import score_pairs
 
 
@@ -16,9 +16,9 @@ def rerank_chunks(state: QueryState) -> dict[str, list[Document]]:
     max_chunks = config.RERANK_MAX_CHUNKS
     score_gap = config.RERANK_SCORE_GAP
     if not 1 <= min_chunks <= max_chunks:
-        raise ConfigurationError("重排保留数必须满足 1 <= 最小值 <= 最大值", node_name="rerank")
+        raise ConfigurationError("重排保留数必须满足 1 <= 最小值 <= 最大值", node_name="rerank_chunks")
     if not 0 < score_gap <= 1:
-        raise ConfigurationError("重排分差阈值必须大于 0 且不超过 1", node_name="rerank")
+        raise ConfigurationError("重排分差阈值必须大于 0 且不超过 1", node_name="rerank_chunks")
 
     question = state["resolved_question"]
     chunks = state["rrf_chunks"]
@@ -28,7 +28,7 @@ def rerank_chunks(state: QueryState) -> dict[str, list[Document]]:
         for chunk, score in zip(chunks, scores, strict=True):
             ranked_by_item[chunk.metadata.get("item_name")].append((chunk, score))
     except Exception as error:
-        raise RerankError(f"文档块重排失败: {error}", node_name="rerank") from error
+        raise RerankError(f"文档块重排失败: {error}", node_name="rerank_chunks") from error
 
     selected = []
     for ranked in ranked_by_item.values():

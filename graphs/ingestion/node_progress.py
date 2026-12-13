@@ -4,7 +4,7 @@ from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
 
-from infrastructure.storage.ingestion_task_store import task_store
+from infrastructure.storage.ingestion_task_store import ingestion_task_store
 
 
 class NodeProgressCallback(BaseCallbackHandler):
@@ -35,7 +35,7 @@ class NodeProgressCallback(BaseCallbackHandler):
             return
 
         self._running_nodes[run_id] = (node_name, perf_counter())
-        task_store.update(self._task_id, stage=node_name, stage_detail=None)
+        ingestion_task_store.update(self._task_id, stage=node_name, stage_detail=None)
 
     def on_chain_end(self, outputs: Any, *, run_id: UUID, **kwargs: Any) -> None:
         record = self._running_nodes.pop(run_id, None)
@@ -44,7 +44,7 @@ class NodeProgressCallback(BaseCallbackHandler):
 
         node_name, started_at = record
         elapsed = perf_counter() - started_at
-        task_store.record_completed_node(self._task_id, node_name, elapsed)
+        ingestion_task_store.record_completed_node(self._task_id, node_name, elapsed)
 
     def on_chain_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         self._running_nodes.pop(run_id, None)

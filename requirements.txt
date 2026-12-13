@@ -10,6 +10,7 @@ langgraph-checkpoint-postgres
 # 文档解析
 mineru[all]>=4.0,<5.0
 chonkie
+tqdm
 
 # 向量化
 sentence-transformers
@@ -31,15 +32,17 @@ psycopg[binary]
 
 # 基础
 python-dotenv
+pydantic>=2
 
 # HTTP API
 fastapi
+starlette
 uvicorn
 python-multipart
 markdown-it-py
 
 # Mac 环境
-mlx-vlm>=0.7.0,<0.8.0
+mlx-vlm>=0.7.0,<0.8.0; sys_platform == "darwin" and platform_machine == "arm64"
 
 # 测试
 pytest

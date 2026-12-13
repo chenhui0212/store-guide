@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.graphs.ingestion.nodes.embed_document import embed_document
+from graphs.ingestion.nodes.embed_document import embed_document
 from tests.helpers.chunk_io import load_chunks
 
 

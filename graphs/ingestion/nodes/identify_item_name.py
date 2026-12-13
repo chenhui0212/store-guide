@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 
 import core.config as config
 from core.exceptions import LLMError, StateFieldError
-from core.graphs.ingestion.state import IngestionState
-from infrastructure.models.chat import chat_llm
-from prompts.ingestion_prompts import ITEM_NAME_SYSTEM_PROMPT, ITEM_NAME_USER_PROMPT
+from graphs.ingestion.state import IngestionState
+from infrastructure.models.chat import get_structured_chat_model
+from prompts.ingestion import ITEM_NAME_SYSTEM_PROMPT, ITEM_NAME_USER_PROMPT
 
 logger = logging.getLogger(__name__)
 
@@ -16,12 +16,6 @@ logger = logging.getLogger(__name__)
 class ItemNameExtraction(BaseModel):
     """产品名称抽取结果"""
     item_name: str = Field(description="产品的完整名称")
-
-
-item_name_extractor = chat_llm.with_structured_output(
-    ItemNameExtraction,
-    method="function_calling",
-)
 
 
 def identify_item_name(state: IngestionState) -> dict[str, str]:
@@ -39,7 +33,7 @@ def identify_item_name(state: IngestionState) -> dict[str, str]:
                 )
             ),
         ]
-        result: ItemNameExtraction = item_name_extractor.invoke(messages)
+        result: ItemNameExtraction = get_structured_chat_model(ItemNameExtraction).invoke(messages)
     except Exception as e:
         raise LLMError(
             f"产品名称识别失败: {e}",

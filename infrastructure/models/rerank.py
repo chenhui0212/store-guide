@@ -1,16 +1,22 @@
-from functools import lru_cache
+from __future__ import annotations
+
 from os.path import expanduser
 from threading import Lock
-
-from FlagEmbedding import FlagReranker
+from typing import TYPE_CHECKING
 
 import core.config as config
+from infrastructure.models import cached_model
 
-_model_lock = Lock()
+if TYPE_CHECKING:
+    from FlagEmbedding import FlagReranker
+
+_score_lock = Lock()
 
 
-@lru_cache(maxsize=1)
-def _get_reranker() -> FlagReranker:
+@cached_model
+def get_reranker() -> FlagReranker:
+    from FlagEmbedding import FlagReranker
+
     return FlagReranker(
         expanduser(config.RERANK_MODEL),
         devices=config.RERANK_DEVICE,
@@ -21,5 +27,6 @@ def _get_reranker() -> FlagReranker:
 
 def score_pairs(pairs: list[tuple[str, str]]) -> list[float]:
     """将问题与正文配对，返回归一化后的相关度分数"""
-    with _model_lock:
-        return _get_reranker().compute_score(pairs, normalize=True)
+    model = get_reranker()
+    with _score_lock:
+        return model.compute_score(pairs, normalize=True)

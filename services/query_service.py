@@ -3,14 +3,13 @@ from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks
 
-from infrastructure.schema.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
-from core.graphs.query.events import QueryAnswerDelta, QueryProgress
-from core.graphs.query.graph import build_query_graph
-from core.graphs.query.state import QueryState
+from domain.chat import ChatSession, ChatTurn, QueryAnswerDelta, QueryProgress
+from graphs.query.graph import build_query_graph
+from graphs.query.state import QueryState
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from infrastructure.storage.query_task_store import query_task_store
-from schema.query import QueryTaskAccepted
+from schemas.query import QueryTaskAccepted
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.graphs.ingestion.nodes.identify_item_name import identify_item_name
+from graphs.ingestion.nodes.identify_item_name import identify_item_name
 from tests.helpers.chunk_io import load_chunks
 
 

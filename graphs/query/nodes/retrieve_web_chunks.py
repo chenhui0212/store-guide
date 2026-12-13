@@ -6,7 +6,7 @@ from langchain_core.tools import ToolException
 from langchain_tavily import TavilySearch
 
 import core.config as config
-from core.graphs.query.state import QueryState
+from graphs.query.state import QueryState
 
 logger = logging.getLogger(__name__)
 

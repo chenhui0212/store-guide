@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from core.callbacks.node_logging import NodeLoggingCallback
-from core.graphs.ingestion.graph import build_ingestion_graph
+from graphs.callbacks.node_logging import NodeLoggingCallback
+from graphs.ingestion.graph import build_ingestion_graph
 
 
 def test_ingestion_graph_with_pdf():

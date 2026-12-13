@@ -2,7 +2,7 @@ import logging
 from hashlib import sha256
 
 from core.exceptions import StorageError, StateFieldError
-from core.graphs.ingestion.state import IngestionState
+from graphs.ingestion.state import IngestionState
 from infrastructure.storage.milvus_embedding_store import get_embedding_store_client
 
 logger = logging.getLogger(__name__)

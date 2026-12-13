@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from infrastructure.schema.ingestion_task import IngestionStatus
-from schema.response import ApiResponse
+from domain.ingestion import IngestionStatus
+from schemas.response import ApiResponse
 
 
 class IngestionTaskCreated(ApiResponse):

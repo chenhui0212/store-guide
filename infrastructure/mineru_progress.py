@@ -6,7 +6,7 @@ from uuid import UUID
 
 from tqdm import tqdm
 
-from infrastructure.storage.ingestion_task_store import task_store
+from infrastructure.storage.ingestion_task_store import ingestion_task_store
 
 _STAGES = {
     "Layout Predict": ("版面分析", "页"),
@@ -31,17 +31,17 @@ def _display_progress(bar: tqdm, msg: str | None = None, pos: int | None = None)
 
 @contextmanager
 def track_mineru_progress(task_id: UUID | None) -> Iterator[None]:
-    if task_id is None or task_store.get(task_id) is None:
+    if task_id is None or ingestion_task_store.get(task_id) is None:
         yield
         return
 
     if tqdm.display is _tqdm_display:
         tqdm.display = _display_progress
-    task_store.update(task_id, stage_detail="正在解析文档")
+    ingestion_task_store.update(task_id, stage_detail="正在解析文档")
 
     def report_progress(stage: str, completed: int, total: int) -> None:
         label, unit = _STAGES[stage]
-        task_store.update(task_id, stage_detail=f"{label} {completed}/{total} {unit}")
+        ingestion_task_store.update(task_id, stage_detail=f"{label} {completed}/{total} {unit}")
 
     token = _REPORT_PROGRESS.set(report_progress)
     try:

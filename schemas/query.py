@@ -5,8 +5,8 @@ from uuid import UUID
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, ConfigDict, StringConstraints, computed_field
 
-from core.graphs.query.events import QueryStatus
-from schema.response import ApiResponse
+from domain.chat import QueryStatus
+from schemas.response import ApiResponse
 
 _markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
 

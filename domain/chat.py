@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 
@@ -20,3 +21,18 @@ class ChatTurn:
     question: str
     answer: str
     created_at: datetime
+
+
+QueryStatus = Literal["queued", "running", "succeeded", "failed"]
+
+
+@dataclass(frozen=True, slots=True)
+class QueryProgress:
+    status: QueryStatus
+    message: str
+    code: str = "success"
+
+
+@dataclass(frozen=True, slots=True)
+class QueryAnswerDelta:
+    text: str

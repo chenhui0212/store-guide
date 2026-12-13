@@ -7,20 +7,21 @@ from starlette.concurrency import run_in_threadpool
 
 from api import ingestion, query
 from api.exception_handlers import register_exception_handlers
+from core.logging import setup_logging
 from services.ingestion_service import IngestionService
 from services.query_service import QueryService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    service = IngestionService()
-    query_service = QueryService()
-    app.state.ingestion_service = service
-    app.state.query_service = query_service
+    setup_logging()
+    ingestion_service = IngestionService()
+    app.state.ingestion_service = ingestion_service
     try:
+        app.state.query_service = QueryService()
         yield
     finally:
-        await run_in_threadpool(service.close)
+        await run_in_threadpool(ingestion_service.close)
 
 
 app = FastAPI(title="Store Guide", lifespan=lifespan)

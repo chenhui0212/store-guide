@@ -1,5 +1,5 @@
-from core.callbacks.node_logging import NodeLoggingCallback
-from core.graphs.query.graph import build_query_graph
+from graphs.callbacks.node_logging import NodeLoggingCallback
+from graphs.query.graph import build_query_graph
 
 
 def test_query_graph():

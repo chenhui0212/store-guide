@@ -1,4 +1,4 @@
-from core.graphs.query.nodes.resolve_item_name import resolve_item_name
+from graphs.query.nodes.resolve_item_name import resolve_item_name
 
 
 def test_resolve_item_name():

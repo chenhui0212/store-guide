@@ -1,4 +1,4 @@
-from core.graphs.query.nodes.retrieve_hyde_chunks import retrieve_hyde_chunks
+from graphs.query.nodes.retrieve_hyde_chunks import retrieve_hyde_chunks
 
 
 def test_retrieve_chunks():

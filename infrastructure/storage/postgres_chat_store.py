@@ -7,8 +7,8 @@ import psycopg
 from psycopg.rows import class_row
 
 import core.config as config
-from infrastructure.schema.chat_history import ChatSession, ChatTurn
 from core.exceptions import ServiceError
+from domain.chat import ChatSession, ChatTurn
 
 
 class PostgresChatStore:

@@ -2,11 +2,12 @@ import base64
 import logging
 
 from core.exceptions import StateFieldError, StorageError
-from core.graphs.ingestion.state import IngestionState
+from graphs.ingestion.state import IngestionState
 from infrastructure.storage.minio_image_store import get_image_store_client
-from utils import image_utils
+from utils.images import DataImage, find_data_images, generate_file_name, replace_data_images
 
 logger = logging.getLogger(__name__)
+
 
 def upload_images(state: IngestionState):
     """上传图片到存储"""
@@ -15,11 +16,11 @@ def upload_images(state: IngestionState):
     client = get_image_store_client()
 
     markdown = state["markdown_content"]
-    images = image_utils.find_data_images(markdown)
+    images = find_data_images(markdown)
     logger.info("待上传的图片: %d 张", len(images))
     uploaded_count = 0
 
-    def replace_image(image: image_utils.DataImage) -> str:
+    def replace_image(image: DataImage) -> str:
         nonlocal uploaded_count
         mime_type = image.mime_type
 
@@ -33,7 +34,7 @@ def upload_images(state: IngestionState):
 
         # 生成图片文件名
         try:
-            image_file_name = image_utils.generate_file_name(mime_type, image_bytes)
+            image_file_name = generate_file_name(mime_type, image_bytes)
         except ValueError as e:
             raise StorageError(
                 node_name="upload_images",
@@ -58,7 +59,7 @@ def upload_images(state: IngestionState):
 
         return image.render(uploaded_url)
 
-    updated_content = image_utils.replace_data_images(markdown, images, replace_image)
+    updated_content = replace_data_images(markdown, images, replace_image)
     return {"markdown_content": updated_content}
 
 

@@ -3,16 +3,7 @@ from uuid import UUID
 
 from langchain_core.documents import Document
 
-
-class ItemCandidate(TypedDict):
-    item_name: str
-    score: float
-
-
-class ItemMatch(TypedDict):
-    mention: str
-    confirmed: str | None
-    options: list[str]
+from domain.item_matching import ItemMatch
 
 
 class QueryState(TypedDict, total=False):

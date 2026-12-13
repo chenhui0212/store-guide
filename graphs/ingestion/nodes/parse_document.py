@@ -1,17 +1,14 @@
 import logging
 from pathlib import Path
-from typing import Dict
 
-from mineru import parse
-
+from core.exceptions import ParseDocumentError, StateFieldError
+from graphs.ingestion.state import IngestionState
 from infrastructure.mineru_progress import track_mineru_progress
-from core.exceptions import StateFieldError, ParseDocumentError
-from core.graphs.ingestion.state import IngestionState
 
 logger = logging.getLogger(__name__)
 
 
-def parse_document(state: IngestionState) -> Dict:
+def parse_document(state: IngestionState) -> dict[str, str]:
     """解析文档"""
     path = Path(state["file_path"])
 
@@ -34,6 +31,8 @@ def parse_document(state: IngestionState) -> Dict:
             ) from e
     else:
         try:
+            from mineru import parse
+
             logger.info("解析文件: %s", path.name)
             with track_mineru_progress(state.get("task_id")):
                 result = parse(

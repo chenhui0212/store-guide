@@ -3,7 +3,7 @@ from collections import defaultdict
 from langchain_core.documents import Document
 
 import core.config as config
-from core.graphs.query.state import QueryState
+from graphs.query.state import QueryState
 
 
 def rrf_merge(state: QueryState) -> dict[str, list[Document]]:

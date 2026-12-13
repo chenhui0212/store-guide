@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from core.exceptions import StateFieldError
-from core.graphs.ingestion.nodes.validate_request import validate_request
+from graphs.ingestion.nodes.validate_document import validate_document as validate_request
 
 
 def test_validate_request_with_pdf():

@@ -4,12 +4,13 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.exceptions import LLMError
-from core.graphs.query.events import report_answer_delta, report_query_progress
-from core.graphs.query.state import ItemMatch, QueryState
-from infrastructure.models.chat import chat_llm
+from domain.item_matching import ItemMatch
+from graphs.query.events import report_answer_delta, report_query_progress
+from graphs.query.state import QueryState
+from infrastructure.models.chat import get_chat_model
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
-from prompts.query_prompts import ANSWER_SYSTEM_PROMPT, ANSWER_USER_PROMPT
-from utils.image_utils import HTML_IMAGE_RE, escape_markdown_alt, html_image_attributes
+from prompts.query import ANSWER_SYSTEM_PROMPT, ANSWER_USER_PROMPT
+from utils.images import HTML_IMAGE_RE, escape_markdown_alt, html_image_attributes
 
 _NO_ITEM_ANSWER = "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
 _MARKDOWN_IMAGE_RE = re.compile(
@@ -59,7 +60,7 @@ def _answer_from_references(state: QueryState) -> str:
     references, images = _build_references(state["reranked_chunks"])
     answer_parts: list[str] = []
     try:
-        for chunk in chat_llm.stream([
+        for chunk in get_chat_model().stream([
             SystemMessage(ANSWER_SYSTEM_PROMPT),
             HumanMessage(ANSWER_USER_PROMPT.format(
                 item_names="、".join(item_names),

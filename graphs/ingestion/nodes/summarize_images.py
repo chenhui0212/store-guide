@@ -5,10 +5,10 @@ from langchain_core.messages import HumanMessage
 from langchain_core.messages.content import create_image_block
 
 from core.exceptions import StateFieldError
-from core.graphs.ingestion.state import IngestionState
-from infrastructure.models.vision import vlm
-from prompts.ingestion_prompts import IMAGE_SUMMARY_PROMPT
-from utils.image_utils import DataImage, find_data_images, mask_image_context, replace_data_images
+from graphs.ingestion.state import IngestionState
+from infrastructure.models.vision import get_vision_model
+from prompts.ingestion import IMAGE_SUMMARY_PROMPT
+from utils.images import DataImage, find_data_images, mask_image_context, replace_data_images
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ def _summarize_image(mime_type: str, encoded: str, context: dict[str, str]) -> s
         context_after_image=context.get("after") or "无",
     )
 
-    response = vlm.invoke([
+    response = get_vision_model().invoke([
         HumanMessage(content=[
             {"type": "text", "text": prompt},
             create_image_block(

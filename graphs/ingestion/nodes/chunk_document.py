@@ -11,7 +11,7 @@ from langchain_text_splitters import (
 
 import core.config as config
 from core.exceptions import StateFieldError
-from core.graphs.ingestion.state import IngestionState
+from graphs.ingestion.state import IngestionState
 
 logger = logging.getLogger(__name__)
 

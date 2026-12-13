@@ -2,8 +2,8 @@ import logging
 from typing import Any
 
 from core.exceptions import EmbeddingError, StateFieldError
-from core.graphs.ingestion.state import IngestionState
-from infrastructure.models.embedding import embed_func
+from graphs.ingestion.state import IngestionState
+from infrastructure.models.embedding import get_embedding_model
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ def embed_document(state: IngestionState) -> dict[str, Any]:
 
     try:
         # 向量化
-        result = embed_func.encode_documents(docs)
+        result = get_embedding_model().encode_documents(docs)
         dense_vectors = result.get("dense")
         sparse_matrix = result.get("sparse")
 

@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from core.exceptions import ServiceError
-from schema.response import ApiResponse
+from schemas.response import ApiResponse
 
 
 def error_response(code: str, message: str) -> JSONResponse:

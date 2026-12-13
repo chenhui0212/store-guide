@@ -3,7 +3,7 @@ from threading import Lock
 from typing import Any
 from uuid import UUID
 
-from infrastructure.schema.ingestion_task import IngestionTask
+from domain.ingestion import IngestionTask
 
 
 class InMemoryIngestionTaskStore:
@@ -35,4 +35,4 @@ class InMemoryIngestionTaskStore:
             )
 
 
-task_store = InMemoryIngestionTaskStore()
+ingestion_task_store = InMemoryIngestionTaskStore()

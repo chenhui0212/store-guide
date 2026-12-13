@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.graphs.ingestion.nodes.chunk_document import chunk_document
+from graphs.ingestion.nodes.chunk_document import chunk_document
 from tests.helpers.chunk_io import save_chunks
 
 

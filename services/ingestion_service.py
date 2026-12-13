@@ -12,13 +12,13 @@ from langgraph.graph import END, START
 from langgraph.graph.state import CompiledStateGraph
 
 import core.config as config
-from core.callbacks.node_logging import NodeLoggingCallback
-from core.callbacks.node_progress import NodeProgressCallback
 from core.exceptions import AppError, ServiceError
-from core.graphs.ingestion.graph import build_ingestion_graph
-from infrastructure.schema.ingestion_task import IngestionTask
-from infrastructure.storage.ingestion_task_store import task_store
-from schema.ingestion import CompletedIngestionNode, IngestionGraph, IngestionTaskStatus
+from domain.ingestion import IngestionTask
+from graphs.callbacks.node_logging import NodeLoggingCallback
+from graphs.ingestion.graph import build_ingestion_graph
+from graphs.ingestion.node_progress import NodeProgressCallback
+from infrastructure.storage.ingestion_task_store import ingestion_task_store
+from schemas.ingestion import CompletedIngestionNode, IngestionGraph, IngestionTaskStatus
 
 logger = logging.getLogger(__name__)
 UPLOAD_CHUNK_SIZE = 1024 * 1024
@@ -50,13 +50,13 @@ class IngestionService:
             directory = TemporaryDirectory(prefix="store-guide-ingestion-")
             path = Path(directory.name) / filename
             self._save_file(file, path)
-            task_store.save(IngestionTask(task_id=task_id))
+            ingestion_task_store.save(IngestionTask(task_id=task_id))
             try:
                 with self._pending_lock:
                     future = self._executor.submit(self._run, task_id, path, directory)
                     self._pending[task_id] = (future, directory)
             except Exception:
-                task_store.delete(task_id)
+                ingestion_task_store.delete(task_id)
                 raise
         except Exception:
             self._in_flight_slots.release()
@@ -68,13 +68,13 @@ class IngestionService:
 
     def cancel(self, task_id: UUID) -> None:
         with self._pending_lock:
-            if task_store.get(task_id) is None:
+            if ingestion_task_store.get(task_id) is None:
                 raise ServiceError("task_not_found", "导入任务不存在")
             pending = self._pending.get(task_id)
             if pending is None or not pending[0].cancel():
                 raise ServiceError("task_not_cancellable", "只有排队中的任务可以取消")
             _, directory = self._pending.pop(task_id)
-            task_store.delete(task_id)
+            ingestion_task_store.delete(task_id)
 
         try:
             directory.cleanup()
@@ -82,7 +82,7 @@ class IngestionService:
             self._in_flight_slots.release()
 
     def get(self, task_id: UUID) -> IngestionTaskStatus:
-        task = task_store.get(task_id)
+        task = ingestion_task_store.get(task_id)
         if task is None:
             raise ServiceError("task_not_found", "导入任务不存在")
 
@@ -133,7 +133,7 @@ class IngestionService:
             self._pending.pop(task_id, None)
         try:
             with directory:
-                task_store.update(task_id, status="running")
+                ingestion_task_store.update(task_id, status="running")
                 self._graph.invoke(
                     {"file_path": str(path), "task_id": task_id},
                     config={"callbacks": [NodeLoggingCallback(), NodeProgressCallback()]},
@@ -143,8 +143,8 @@ class IngestionService:
             failure = {"status": "failed", "stage_detail": None, "failure": ("ingestion_failed", "文档导入失败")}
             if isinstance(e, AppError):
                 failure["stage"] = e.node_name
-            task_store.update(task_id, **failure)
+            ingestion_task_store.update(task_id, **failure)
         else:
-            task_store.update(task_id, status="succeeded", stage=None, stage_detail=None)
+            ingestion_task_store.update(task_id, status="succeeded", stage=None, stage_detail=None)
         finally:
             self._in_flight_slots.release()

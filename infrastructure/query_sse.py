@@ -6,12 +6,11 @@ from uuid import UUID
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from infrastructure.schema.chat_history import ChatTurn
 from core.exceptions import ServiceError
-from core.graphs.query.events import QueryProgress
+from domain.chat import ChatTurn, QueryProgress
 from infrastructure.storage.postgres_chat_store import get_chat_history_store
 from infrastructure.storage.query_task_store import QueryTaskKey, query_task_store
-from schema.query import QueryTaskStatus, TurnInfo
+from schemas.query import QueryTaskStatus, TurnInfo
 
 
 def stream_query_status(user_id: UUID, task_id: UUID) -> StreamingResponse:

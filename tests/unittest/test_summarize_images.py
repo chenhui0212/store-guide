@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from core.graphs.ingestion.nodes.summarize_images import summarize_images
-from utils.image_utils import MARKDOWN_IMAGE_RE
+from graphs.ingestion.nodes.summarize_images import summarize_images
+from utils.images import MARKDOWN_IMAGE_RE
 
 
 def test_summarize_images_with_pdf():

@@ -5,7 +5,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID
 
-from core.graphs.query.events import QueryProgress
+from domain.chat import QueryProgress
 
 QueryTaskKey = tuple[UUID, UUID]
 _RETENTION_SECONDS = 900
