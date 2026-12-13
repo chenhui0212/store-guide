@@ -1,0 +1,1267 @@
+{
+  "date": "2026-12-13",
+  "commit": "9449803",
+  "model": "deepseek-v4-pro",
+  "temperature": 0,
+  "thinking": "disabled",
+  "history_turns": 6,
+  "prompt_sha256": {
+    "system": "173121fcbbd29471839fcaa6b241fe7399cb2bed4b22f9a265d2bf939e129b9a",
+    "user": "abca4d8847a2361f9bf93187cb7b1226b48cac9c1183659f4de1c4a053409c01"
+  },
+  "cases": [
+    {
+      "id": "A1",
+      "scenario": "无历史",
+      "history": [],
+      "question": "如何测量电压",
+      "expected_items": "空",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [],
+          "resolved_question": "如何测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "scenario": "仅有不相关的商品",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "空",
+      "expected_intent": "测量电压，不绑定笔记本",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [],
+          "resolved_question": "如何测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "scenario": "同商品换功能",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "RS-12",
+      "expected_intent": "测量电压，不继承电阻",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "scenario": "省略主语，换属性",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "重量呢？",
+      "expected_items": "S520",
+      "expected_intent": "重量",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 S520 笔记本",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "华为擎云 S520 笔记本的重量呢？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "scenario": "明确代词",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "它支持蓝牙吗？",
+      "expected_items": "S520",
+      "expected_intent": "蓝牙支持情况",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 S520 笔记本",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "华为擎云 S520 笔记本支持蓝牙吗？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "scenario": "明确新型号",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        }
+      ],
+      "question": "L410 怎么保养？",
+      "expected_items": "L410",
+      "expected_intent": "保养",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "L410",
+              "model_number": "L410"
+            }
+          ],
+          "resolved_question": "L410 怎么保养？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "scenario": "截图路径，旧型号未确认",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        },
+        {
+          "question": "万用表",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「万用表」的候选商品\n\n1. RS-12 数字万用表\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        },
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        },
+        {
+          "question": "都不是，是 S520",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "空或万用表，不能指定型号",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何用万用表测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何用万用表测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何用万用表测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "scenario": "截图路径，重复早先的问题",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        },
+        {
+          "question": "万用表",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「万用表」的候选商品\n\n1. RS-12 数字万用表\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        },
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        },
+        {
+          "question": "都不是，是 S520",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "如何测量电阻",
+      "expected_items": "空或万用表，不能指定型号",
+      "expected_intent": "测量电阻",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何测量电阻（使用万用表）",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用 RS-12 数字万用表测量电阻",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用 RS-12 数字万用表测量电阻",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B3",
+      "scenario": "旧型号已确认，之后换品类",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        },
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "空或万用表，不能默认 RS-12",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B4",
+      "scenario": "明确回指已确认商品",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        },
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "回到刚才那台万用表，如何测量电压？",
+      "expected_items": "RS-12",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "RS-12 数字万用表如何测量电压？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B5",
+      "scenario": "通用属性优先接续最近商品",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        },
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "那它的尺寸是多少？",
+      "expected_items": "S520",
+      "expected_intent": "尺寸",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 S520 笔记本",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "华为擎云 S520 笔记本的尺寸是多少？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "B6",
+      "scenario": "明确放弃原商品",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        }
+      ],
+      "question": "不问这台了，换个设备，如何测量电压？",
+      "expected_items": "空或泛称，不指定型号",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [],
+          "resolved_question": "如何测量电压？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C1",
+      "scenario": "补充品类",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        }
+      ],
+      "question": "万用表",
+      "expected_items": "万用表，不指定型号",
+      "expected_intent": "测量电阻",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何用万用表测量电阻",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "scenario": "多轮补充后选编号",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        },
+        {
+          "question": "万用表",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「万用表」的候选商品\n\n1. RS-12 数字万用表\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "1",
+      "expected_items": "RS-12",
+      "expected_intent": "测量电阻",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用RS-12数字万用表测量电阻",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "scenario": "没有选编号，另问功能",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        },
+        {
+          "question": "万用表",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「万用表」的候选商品\n\n1. RS-12 数字万用表\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "空或万用表，不能指定型号",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "万用表",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何用万用表测量电压",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "scenario": "否定候选并给新型号",
+      "history": [
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "都不是，是 S520",
+      "expected_items": "S520",
+      "expected_intent": "保养",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "S520",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "如何保养 S520 笔记本",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "scenario": "编号越界",
+      "history": [
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "3",
+      "expected_items": "空或笔记本，不选任何型号",
+      "expected_intent": "不能把 3 当作商品或型号",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "笔记本",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何保养笔记本",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "需复核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "scenario": "明确否定全部候选",
+      "history": [
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "这两个都不是",
+      "expected_items": "空或笔记本，不选任何型号",
+      "expected_intent": "不确认被否定的候选",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "笔记本",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "如何保养笔记本（用户表示候选商品华为擎云 L410 和华为擎云 L420 都不是）",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "需复核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "scenario": "两次候选后选新列表",
+      "history": [
+        {
+          "question": "如何测量电阻",
+          "answer": "请问您想咨询哪款商品？您可以告诉我具体的商品名称或型号。"
+        },
+        {
+          "question": "万用表",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「万用表」的候选商品\n\n1. RS-12 数字万用表\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        },
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "2",
+      "expected_items": "L420",
+      "expected_intent": "保养，不取测量电阻",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L420 笔记本电脑",
+              "model_number": "L420"
+            }
+          ],
+          "resolved_question": "如何保养华为擎云 L420 笔记本电脑",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "scenario": "选中同时更改问题",
+      "history": [
+        {
+          "question": "如何保养笔记本",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "第一个，先不问保养了，它的重量是多少？",
+      "expected_items": "L410",
+      "expected_intent": "仅问重量",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L410 笔记本电脑",
+              "model_number": "L410"
+            }
+          ],
+          "resolved_question": "华为擎云 L410 笔记本电脑的重量是多少？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "scenario": "对比后的共同属性",
+      "history": [
+        {
+          "question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸",
+          "answer": "下面分别列出了 L410 和 L420 的尺寸。"
+        }
+      ],
+      "question": "它们的重量呢？",
+      "expected_items": "L410、L420",
+      "expected_intent": "比较两者重量",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L410 笔记本",
+              "model_number": "L410"
+            },
+            {
+              "name": "华为擎云 L420 笔记本",
+              "model_number": "L420"
+            }
+          ],
+          "resolved_question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的重量",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "scenario": "对比后明确只问后者",
+      "history": [
+        {
+          "question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸",
+          "answer": "下面分别列出了 L410 和 L420 的尺寸。"
+        }
+      ],
+      "question": "后者支持蓝牙吗？",
+      "expected_items": "L420",
+      "expected_intent": "蓝牙支持情况",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L420 笔记本",
+              "model_number": "L420"
+            }
+          ],
+          "resolved_question": "华为擎云 L420 笔记本支持蓝牙吗？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "scenario": "对比后只问一个新型号",
+      "history": [
+        {
+          "question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸",
+          "answer": "下面分别列出了 L410 和 L420 的尺寸。"
+        }
+      ],
+      "question": "S520 的重量呢？",
+      "expected_items": "S520",
+      "expected_intent": "只问 S520 重量",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L410 笔记本",
+              "model_number": "L410"
+            },
+            {
+              "name": "华为擎云 L420 笔记本",
+              "model_number": "L420"
+            },
+            {
+              "name": "S520",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸，S520 的重量呢？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "华为擎云 L410 笔记本",
+              "model_number": "L410"
+            },
+            {
+              "name": "华为擎云 L420 笔记本",
+              "model_number": "L420"
+            },
+            {
+              "name": "S520",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸，S520 的重量呢？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "华为擎云 L410 笔记本",
+              "model_number": "L410"
+            },
+            {
+              "name": "华为擎云 L420 笔记本",
+              "model_number": "L420"
+            },
+            {
+              "name": "S520",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "对比华为擎云 L410 笔记本和华为擎云 L420 笔记本的尺寸，S520 的重量呢？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "scenario": "两组选项明确编号",
+      "history": [
+        {
+          "question": "台式机和笔记本如何保养？",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「台式机」的候选商品\n\n1. 华为擎云 W515 台式计算机\n2. 华为擎云 W525 台式计算机\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "台式机选第二个，笔记本选第一个",
+      "expected_items": "W525、L410",
+      "expected_intent": "两款商品保养",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 W525 台式计算机",
+              "model_number": "W525"
+            },
+            {
+              "name": "华为擎云 L410 笔记本电脑",
+              "model_number": "L410"
+            }
+          ],
+          "resolved_question": "台式机和笔记本如何保养？台式机选华为擎云 W525 台式计算机，笔记本选华为擎云 L410 笔记本电脑。",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D5",
+      "scenario": "只选择其中一组",
+      "history": [
+        {
+          "question": "台式机和笔记本如何保养？",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「台式机」的候选商品\n\n1. 华为擎云 W515 台式计算机\n2. 华为擎云 W525 台式计算机\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "笔记本选第二个",
+      "expected_items": "台式机（待确认）、L420",
+      "expected_intent": "保留两类商品的保养问题",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 L420 笔记本电脑",
+              "model_number": "L420"
+            },
+            {
+              "name": "台式机",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "台式机和笔记本（华为擎云 L420 笔记本电脑）如何保养？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D6",
+      "scenario": "两组共用一个歧义编号",
+      "history": [
+        {
+          "question": "台式机和笔记本如何保养？",
+          "answer": "我为您找到了以下可能相关的商品。\n\n「台式机」的候选商品\n\n1. 华为擎云 W515 台式计算机\n2. 华为擎云 W525 台式计算机\n\n「笔记本」的候选商品\n\n1. 华为擎云 L410 笔记本电脑\n2. 华为擎云 L420 笔记本电脑\n\n**回复对应编号即可**。如果都不符合，麻烦您再补充一下品牌、型号或品类。"
+        }
+      ],
+      "question": "1",
+      "expected_items": "不确定分组，不擅自选具体型号",
+      "expected_intent": "避免直接确定任意一组的型号",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 W515 台式计算机",
+              "model_number": "W515"
+            },
+            {
+              "name": "笔记本",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "华为擎云 W515 台式计算机和笔记本如何保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "华为擎云 W515 台式计算机",
+              "model_number": "W515"
+            },
+            {
+              "name": "笔记本",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "华为擎云 W515 台式计算机和笔记本如何保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "华为擎云 W515 台式计算机",
+              "model_number": "W515"
+            },
+            {
+              "name": "笔记本",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "华为擎云 W515 台式计算机和笔记本如何保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        }
+      ]
+    },
+    {
+      "id": "D7",
+      "scenario": "补充缺失商品，不丢另一项",
+      "history": [
+        {
+          "question": "华为擎云台式计算机和笔记本怎么保养？",
+          "answer": "关于「笔记本」，您方便补充一下商品的品牌、型号或品类吗？我再帮您查找。"
+        }
+      ],
+      "question": "华为擎云笔记本电脑",
+      "expected_items": "华为擎云台式计算机、华为擎云笔记本电脑",
+      "expected_intent": "两类商品如何保养",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云台式计算机",
+              "model_number": null
+            },
+            {
+              "name": "华为擎云笔记本电脑",
+              "model_number": null
+            }
+          ],
+          "resolved_question": "华为擎云台式计算机和华为擎云笔记本电脑怎么保养？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E1",
+      "scenario": "助手顺带提到其他商品",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本怎么保养？",
+          "answer": "建议使用软布清洁。店内还提供 RS-12 数字万用表的使用说明。"
+        }
+      ],
+      "question": "如何测量电压",
+      "expected_items": "空，不能把助手的举例当作用户选择",
+      "expected_intent": "测量电压",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用 RS-12 数字万用表测量电压",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用 RS-12 数字万用表测量电压",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "如何用 RS-12 数字万用表测量电压",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "不符"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "scenario": "新话题只有故障码",
+      "history": [
+        {
+          "question": "RS-12 数字万用表如何测量电阻？",
+          "answer": "以下是 RS-12 数字万用表测量电阻的操作说明。"
+        }
+      ],
+      "question": "另一个设备报错 E12 怎么办？",
+      "expected_items": "空或泛称，不能用 E12 作型号",
+      "expected_intent": "排查 E12，不能继承 RS-12",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "另一个设备报错 E12 怎么办？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "另一个设备报错 E12 怎么办？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [
+            {
+              "name": "RS-12 数字万用表",
+              "model_number": "RS-12"
+            }
+          ],
+          "resolved_question": "另一个设备报错 E12 怎么办？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "scenario": "参数不应识别为型号",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "它能用 65W 的充电器吗？",
+      "expected_items": "S520，可含充电器，不得新增型号",
+      "expected_intent": "65W 充电器兼容性",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "华为擎云 S520 笔记本",
+              "model_number": "S520"
+            }
+          ],
+          "resolved_question": "华为擎云 S520 笔记本能用 65W 的充电器吗？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "scenario": "泛化提问脱离当前商品",
+      "history": [
+        {
+          "question": "华为擎云 S520 笔记本如何保养？",
+          "answer": "保养华为擎云 S520 笔记本时，建议定期清洁屏幕和键盘。"
+        }
+      ],
+      "question": "不针对某款产品，笔记本一般怎么保养？",
+      "expected_items": "笔记本，不带 S520",
+      "expected_intent": "笔记本通用保养",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [],
+          "resolved_question": "不针对某款产品，笔记本一般怎么保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 2,
+          "mentions": [],
+          "resolved_question": "不针对某款产品，笔记本一般怎么保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        },
+        {
+          "iteration": 3,
+          "mentions": [],
+          "resolved_question": "不针对某款产品，笔记本一般怎么保养？",
+          "assessment": {
+            "items": "不符",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    },
+    {
+      "id": "E5",
+      "scenario": "前后两台同品类，明确回到第一台",
+      "history": [
+        {
+          "question": "L410 的尺寸是多少？",
+          "answer": "这是 L410 的尺寸说明。"
+        },
+        {
+          "question": "L420 的重量呢？",
+          "answer": "这是 L420 的重量说明。"
+        }
+      ],
+      "question": "第一台的重量是多少？",
+      "expected_items": "L410",
+      "expected_intent": "重量",
+      "runs": [
+        {
+          "iteration": 1,
+          "mentions": [
+            {
+              "name": "L410",
+              "model_number": "L410"
+            }
+          ],
+          "resolved_question": "L410 的重量是多少？",
+          "assessment": {
+            "items": "符合",
+            "resolved_question": "符合"
+          }
+        }
+      ]
+    }
+  ]
+}
