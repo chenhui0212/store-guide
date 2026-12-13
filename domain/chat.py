@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+AnswerType = Literal["text", "item_clarification"]
+
 
 @dataclass(frozen=True)
 class ChatSession:
@@ -21,6 +23,7 @@ class ChatTurn:
     question: str
     answer: str
     created_at: datetime
+    answer_type: AnswerType = "text"
 
 
 QueryStatus = Literal["queued", "running", "succeeded", "failed"]

@@ -202,10 +202,7 @@ async function trackTask(session) {
     task.element = conversation.turnElement(turn);
     session.title ||= question.slice(0, 60);
     sessions = [session, ...sessions.filter(entry => entry !== session)];
-    if (session === activeSession) {
-      pending.replaceWith(task.element);
-      conversation.scrollToLatestTurn();
-    }
+    if (session === activeSession) pending.replaceWith(task.element);
   } catch (error) {
     task.element = null;
     if (error.code === "chat_session_not_found") {
@@ -218,6 +215,7 @@ async function trackTask(session) {
       restoreInput(session);
     }
   } finally {
+    reply.dispose();
     delete session.task;
     saveTasks(sessions);
     renderSessions();
@@ -226,7 +224,6 @@ async function trackTask(session) {
 }
 
 export async function showChat() {
-  conversation.resumeScroll();
   if (initialized || busy) return;
   if (!tasksRestored) {
     restoreTasks();

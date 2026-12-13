@@ -3,6 +3,7 @@ from uuid import UUID
 
 from langchain_core.documents import Document
 
+from domain.chat import AnswerType
 from domain.item_matching import ItemMatch
 
 
@@ -36,3 +37,5 @@ class QueryState(TypedDict, total=False):
     reranked_chunks: list[Document]
 
     answer: str
+
+    answer_type: AnswerType

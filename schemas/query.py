@@ -5,7 +5,7 @@ from uuid import UUID
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, ConfigDict, StringConstraints, computed_field
 
-from domain.chat import QueryStatus
+from domain.chat import AnswerType, QueryStatus
 from schemas.response import ApiResponse
 
 _markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
@@ -36,6 +36,7 @@ class TurnInfo(BaseModel):
     task_id: UUID
     question: str
     answer: str
+    answer_type: AnswerType
     created_at: datetime
 
     @computed_field

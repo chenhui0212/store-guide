@@ -10,19 +10,27 @@ const questionInput = document.querySelector("#question");
 const send = document.querySelector("#send");
 const statusMessage = document.querySelector("#status");
 
-let scrollOnShow = false;
+let following = true;
+let lastScrollTop = 0;
 
-export function scrollToLatestTurn() {
-  if (chatView.hidden) {
-    scrollOnShow = true;
-    return;
-  }
+transcript.addEventListener("scroll", () => {
+  if (chatView.hidden) return;
+  const {scrollHeight, clientHeight, scrollTop} = transcript;
+  if (scrollHeight - clientHeight - scrollTop <= 24) following = true;
+  else if (scrollTop < lastScrollTop) following = false;
+  lastScrollTop = scrollTop;
+}, {passive: true});
+
+// 预览换行、Markdown 渲染和图片加载都可能改变消息高度。
+const turnsObserver = new ResizeObserver(() => {
+  if (following && !chatView.hidden) scrollToLatestTurn();
+});
+turnsObserver.observe(turns);
+
+function scrollToLatestTurn() {
+  following = true;
   transcript.scrollTop = transcript.scrollHeight;
-  scrollOnShow = false;
-}
-
-export function resumeScroll() {
-  if (scrollOnShow) scrollToLatestTurn();
+  lastScrollTop = transcript.scrollTop;
 }
 
 export function showStatus(message, error = false, target = statusMessage) {
@@ -45,10 +53,7 @@ export function turnElement(turn) {
     const answer = document.createElement("div");
     answer.className = "bubble answer";
     answer.innerHTML = turn.answer_html;
-    const candidateLists = answer.querySelectorAll(":scope > p + ol");
-    if ([...candidateLists].some((list) => list.previousElementSibling.textContent.endsWith("」的候选商品"))) {
-      answer.classList.add("item-clarification");
-    }
+    if (turn.answer_type === "item_clarification") answer.classList.add("item-clarification");
     element.append(answer);
   }
   return element;
@@ -83,24 +88,41 @@ export function addReplyProgress(turn) {
   indicator.append(label, dots);
   bubble.append(preview, indicator);
   turn.append(bubble);
+
+  let latestAnswer = "";
+  let frame = null;
+  let reconnecting = false;
+
+  function renderPreview() {
+    frame = null;
+    const text = answerPreviewText(latestAnswer);
+    if (!text.trim()) return;
+    if (preview.textContent !== text) preview.textContent = text;
+    if (preview.hidden) {
+      preview.hidden = false;
+      indicator.hidden = !reconnecting;
+    }
+  }
+
   return {
     status(message) {
       label.textContent = message;
     },
     connected() {
+      reconnecting = false;
       indicator.hidden = !preview.hidden;
     },
     reconnecting() {
+      reconnecting = true;
       label.textContent = "正在重新连接进度";
       indicator.hidden = false;
     },
     preview(answer) {
-      const text = answerPreviewText(answer);
-      if (!text.trim()) return;
-      preview.textContent = text;
-      preview.hidden = false;
-      indicator.hidden = true;
-      if (preview.isConnected) scrollToLatestTurn();
+      latestAnswer = answer;
+      frame ??= requestAnimationFrame(renderPreview);
+    },
+    dispose() {
+      if (frame !== null) cancelAnimationFrame(frame);
     },
   };
 }

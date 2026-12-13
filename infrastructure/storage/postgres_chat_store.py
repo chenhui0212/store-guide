@@ -8,7 +8,7 @@ from psycopg.rows import class_row
 
 import core.config as config
 from core.exceptions import ServiceError
-from domain.chat import ChatSession, ChatTurn
+from domain.chat import AnswerType, ChatSession, ChatTurn
 
 
 class PostgresChatStore:
@@ -47,6 +47,7 @@ class PostgresChatStore:
                     task_id UUID NOT NULL,
                     question TEXT NOT NULL,
                     answer TEXT NOT NULL,
+                    answer_type TEXT NOT NULL DEFAULT 'text',
                     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE (session_id, task_id)
                 )
@@ -104,7 +105,7 @@ class PostgresChatStore:
     ) -> list[ChatTurn]:
         with self._connect() as conn, conn.cursor(row_factory=class_row(ChatTurn)) as cur:
             return cur.execute("""
-                SELECT turn.id, turn.session_id, turn.task_id, turn.question, turn.answer, turn.created_at
+                SELECT turn.id, turn.session_id, turn.task_id, turn.question, turn.answer, turn.answer_type, turn.created_at
                 FROM chat_turns AS turn
                 JOIN chat_sessions AS session ON session.session_id = turn.session_id
                 WHERE turn.session_id = %s AND session.user_id = %s
@@ -115,13 +116,16 @@ class PostgresChatStore:
     def get_turn(self, session_id: UUID, task_id: UUID, *, user_id: UUID) -> ChatTurn | None:
         with self._connect() as conn, conn.cursor(row_factory=class_row(ChatTurn)) as cur:
             return cur.execute("""
-                SELECT turn.id, turn.session_id, turn.task_id, turn.question, turn.answer, turn.created_at
+                SELECT turn.id, turn.session_id, turn.task_id, turn.question, turn.answer, turn.answer_type, turn.created_at
                 FROM chat_turns AS turn
                 JOIN chat_sessions AS session ON session.session_id = turn.session_id
                 WHERE turn.session_id = %s AND turn.task_id = %s AND session.user_id = %s
                 """, (session_id, task_id, user_id)).fetchone()
 
-    def save_turn(self, session_id: UUID, task_id: UUID, question: str, answer: str, *, user_id: UUID) -> None:
+    def save_turn(
+        self, session_id: UUID, task_id: UUID, question: str, answer: str, *,
+        user_id: UUID, answer_type: AnswerType = "text",
+    ) -> None:
         with self._connect() as conn:
             session = conn.execute("""
                 SELECT 1 FROM chat_sessions WHERE session_id = %s AND user_id = %s
@@ -132,8 +136,8 @@ class PostgresChatStore:
 
             conn.execute("""
                 WITH saved AS (
-                    INSERT INTO chat_turns (session_id, task_id, question, answer)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO chat_turns (session_id, task_id, question, answer, answer_type)
+                    VALUES (%s, %s, %s, %s, %s)
                     ON CONFLICT (session_id, task_id) DO NOTHING
                     RETURNING session_id, created_at, question
                 )
@@ -141,7 +145,7 @@ class PostgresChatStore:
                 SET title = COALESCE(session.title, LEFT(saved.question, 60)),
                     updated_at = GREATEST(session.updated_at, saved.created_at)
                 FROM saved WHERE session.session_id = saved.session_id
-                """, (session_id, task_id, question, answer))
+                """, (session_id, task_id, question, answer, answer_type))
 
     @contextmanager
     def lock_session(self, session_id: UUID) -> Iterator[None]:

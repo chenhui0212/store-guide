@@ -4,6 +4,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.exceptions import LLMError
+from domain.chat import AnswerType
 from domain.item_matching import ItemMatch
 from graphs.query.events import report_answer_delta, report_query_progress
 from graphs.query.state import QueryState
@@ -28,24 +29,25 @@ def generate_answer(state: QueryState) -> dict[str, str]:
     """生成答案"""
     report_query_progress("running", "正在生成回复")
     matches = state["item_matches"]
+    pending = [match for match in matches if not match["confirmed"]]
+    missing = [match["mention"] for match in pending if not match["options"]]
+    answer_type: AnswerType = "text"
     if not matches:
         answer = _NO_ITEM_ANSWER
-    elif any(not match["confirmed"] for match in matches):
-        answer = _clarify_items(matches)
+    elif missing:
+        names = "、".join(f"「{mention}」" for mention in missing)
+        answer = f"关于{names}，您方便补充一下商品的品牌、型号或品类吗？我再帮您查找。"
+    elif pending:
+        answer_type = "item_clarification"
+        answer = _clarify_items(pending)
     else:
         answer = _answer_from_references(state)
 
-    _save_chat_messages(answer, state)
-    return {"answer": answer}
+    _save_chat_messages(answer, answer_type, state)
+    return {"answer": answer, "answer_type": answer_type}
 
 
-def _clarify_items(matches: list[ItemMatch]) -> str:
-    pending = [match for match in matches if not match["confirmed"]]
-    missing = [match["mention"] for match in pending if not match["options"]]
-    if missing:
-        names = "、".join(f"「{mention}」" for mention in missing)
-        return f"关于{names}，您方便补充一下商品的品牌、型号或品类吗？我再帮您查找。"
-
+def _clarify_items(pending: list[ItemMatch]) -> str:
     lines = ["我为您找到了以下可能相关的商品。"]
     for match in pending:
         lines.append(f"\n「{match['mention']}」的候选商品\n")
@@ -79,12 +81,14 @@ def _answer_from_references(state: QueryState) -> str:
     return _render_images("".join(answer_parts), images)
 
 
-def _save_chat_messages(answer: str, state: QueryState):
+def _save_chat_messages(answer: str, answer_type: AnswerType, state: QueryState) -> None:
     user_id = state.get("user_id")
     session_id = state.get("session_id")
     task_id = state.get("task_id")
     if user_id is not None and session_id is not None and task_id is not None:
-        get_chat_history_store().save_turn(session_id, task_id, state["question"], answer, user_id=user_id)
+        get_chat_history_store().save_turn(
+            session_id, task_id, state["question"], answer, user_id=user_id, answer_type=answer_type,
+        )
 
 
 def _build_references(chunks: list[Document]) -> tuple[str, dict[str, str]]:

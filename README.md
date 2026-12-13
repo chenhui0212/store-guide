@@ -152,6 +152,8 @@ curl -sS "$API_URL/tasks/$TASK_ID"
 
 查询节点通过 LangGraph 自定义事件更新进度。模型片段到达后，SSE 用 `answer_preview` 事件推送正文。载荷包含 `text` 和 `append`，每次连接的首个预览替换当前文本，后续预览追加正文。查询图保存答案并执行完成后，成功状态携带含 Markdown 和图片的最终 `turn`，前端用它替换预览。
 
+SSE 返回的最终回复和历史消息都包含 `answer_type`。前端将 `item_clarification` 渲染为候选商品卡片，将 `text` 按普通 Markdown 展示，包括需要用户补充商品信息的提示。
+
 任务状态由当前进程维护，部署问答服务时使用单个 Uvicorn worker。任务状态过期或服务重启后，已保存的答案仍可从历史会话读取。
 
 删除会话时，PostgreSQL 在同一事务中删除会话和对应的问答记录。会话正在生成回复时返回 `query_in_progress`，待生成结束后可重试。
