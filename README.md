@@ -53,10 +53,21 @@ python -m uvicorn main:app
 | `retrieval/` | 商品名检索，普通检索与 HyDE 共用的文档块混合检索 |
 | `infrastructure/` | 模型加载、存储、MinerU 进度和 SSE 推送 |
 | `core/`、`prompts/`、`utils/` | 公共配置、日志、异常、提示词和图片处理 |
+| `static/` | 前端工作区、商品问答和文档导入，使用浏览器原生 ES 模块 |
 
 从 [导入图](graphs/ingestion/graph.py) 和 [问答图](graphs/query/graph.py) 查看执行顺序。调整商品确认规则时，查看 [商品匹配](domain/item_matching.py)。调整多商品检索时，查看 [混合检索](retrieval/hybrid_search.py)。
 
 模型在首次调用时加载，同一服务进程内复用。首次提问或导入可能需要等待本地模型加载。
+
+### 前端结构
+
+FastAPI 直接提供 [静态页面](static/index.html)，无需单独安装前端依赖或执行构建。[workspace.js](static/workspace.js) 负责标签切换和地址栏状态，[workspace.css](static/workspace.css) 定义通用样式。
+
+- [chat/](static/chat/) 管理会话侧栏、对话渲染、SSE 和刷新后的任务恢复。
+- [ingestion/](static/ingestion/) 管理批量上传、流程示意、任务轮询和进度卡片。
+- [shared/](static/shared/) 提供两个页面共用的 HTTP 请求、菜单定位和标签页存储。
+
+问答和导入各自的 `index.js` 负责协调页面操作，`api.js` 集中定义接口调用。切换标签时，进行中的问答和导入任务仍会接收进度。
 
 ## 界面展示
 

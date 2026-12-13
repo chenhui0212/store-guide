@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>店铺指南</title>
   <link rel="icon" href="/guide.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/workspace.css?v=24">
-  <script type="module" src="/workspace.js?v=28"></script>
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/chat/chat.css">
+  <link rel="stylesheet" href="/ingestion/ingestion.css">
+  <link rel="stylesheet" href="/ingestion/flow.css">
+  <link rel="stylesheet" href="/ingestion/tasks.css">
+  <script type="module" src="/workspace.js"></script>
 </head>
 <body>
   <header class="page-header">
@@ -172,10 +176,10 @@
     </form>
   </dialog>
   <template id="session-actions-template">
-    <button type="button" class="session-more"><span aria-hidden="true">⋯</span></button>
-    <div class="session-menu" popover>
+    <button type="button" class="menu-trigger session-more"><span aria-hidden="true">⋯</span></button>
+    <div class="action-menu session-menu" popover>
       <button type="button" class="session-rename">重命名</button>
-      <button type="button" class="session-delete">删除</button>
+      <button type="button" class="danger session-delete">删除</button>
     </div>
   </template>
   <dialog class="rename-dialog" id="rename-dialog" aria-labelledby="rename-heading">
@@ -211,11 +215,11 @@
           <span role="status"></span>
         </span>
         <div class="task-actions">
-          <button type="button" class="task-more"><span aria-hidden="true">⋯</span></button>
-          <div class="task-menu" popover>
+          <button type="button" class="menu-trigger task-more"><span aria-hidden="true">⋯</span></button>
+          <div class="action-menu task-menu" popover>
             <button type="button" class="task-cancel" hidden>取消任务</button>
             <button type="button" class="task-retry" hidden>重试任务</button>
-            <button type="button" class="task-delete">清理任务</button>
+            <button type="button" class="danger task-delete">清理任务</button>
           </div>
         </div>
       </header>

@@ -1,0 +1,91 @@
+/* 文档导入 */
+.ingestion-view { background: var(--surface); min-height: calc(100dvh - var(--header)); }
+.ingestion-content { width: min(1080px, 100% - 2 * var(--gutter)); margin: auto; padding: 32px 0 48px; }
+.ingestion-heading { margin-bottom: 22px; }
+.ingestion-heading h2 { font-size: 1.65rem; }
+.ingestion-heading p { margin-top: 6px; color: var(--muted); }
+.workspace-card {
+  min-width: 0;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px #18324504;
+}
+.upload-panel { padding: clamp(16px, 2.4vw, 28px); }
+.section-heading { display: flex; gap: 10px; align-items: center; font-size: 1.14rem; font-weight: 650; }
+
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.drop-zone {
+  display: flex;
+  min-height: clamp(186px, 23vh, 240px);
+  padding: 24px 16px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #85bdb3;
+  border-radius: 10px;
+  background: #f5fbfa;
+  cursor: pointer;
+  text-align: center;
+}
+.drop-zone:hover, .drop-zone[data-dragging] { border-color: var(--brand); background: #ebf8f5; }
+.file-input:focus-visible + .drop-zone { outline: 2px solid var(--brand); outline-offset: 3px; }
+.file-input:disabled + .drop-zone { opacity: .7; cursor: default; }
+.drop-zone strong { font-size: 1.07rem; font-weight: 500; }
+.drop-zone strong span { color: var(--brand); font-weight: 650; }
+.drop-icon { width: 56px; height: 52px; margin-bottom: 12px; }
+#file-help { margin-top: 8px; color: var(--muted); font-size: .93rem; text-wrap: balance; }
+
+.upload-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+#selected-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-height: 106px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  font-size: .93rem;
+}
+#selected-files li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: 10px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+#selected-files span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#selected-files button { flex: none; width: 32px; height: 30px; color: var(--muted); font-size: 1.16rem; outline-offset: -2px; }
+#selected-files button:hover { color: var(--ink); }
+#upload-form:has(:disabled) #selected-files button { visibility: hidden; }
+#upload-button { flex-shrink: 0; }
+
+#upload-message { margin: 8px 0 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+#upload-message:empty { display: none; }
+#upload-message[data-error="true"] { color: #912d20; }
+
+@media (max-width: 520px) {
+  .upload-selection { align-items: stretch; flex-direction: column; }
+  .ingestion-content { padding: 22px 0; }
+  .ingestion-heading { margin: 0 4px 18px; }
+  .ingestion-heading h2 { font-size: 1.4rem; }
+  .ingestion-heading p { font-size: .93rem; }
+  .drop-zone { padding-inline: 8px; }
+  .drop-zone strong { font-size: 1rem; }
+  #file-help { font-size: .86rem; }
+}

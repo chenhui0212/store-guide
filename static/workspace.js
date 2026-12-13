@@ -1,5 +1,6 @@
-import {showChat} from "./chat.js?v=11";
-import {showIngestion, hideIngestion} from "./upload.js?v=24";
+import {showChat} from "./chat/index.js";
+import {showIngestion, hideIngestion} from "./ingestion/index.js";
+import {closeMenu} from "./shared/menu.js";
 
 const tabList = document.querySelector(".workspace-tabs");
 const tabs = [...tabList.querySelectorAll(".workspace-tab")];
@@ -8,6 +9,7 @@ document.querySelector("#open-help").addEventListener("click", () => help.showMo
 
 function openTab(tab) {
   const wasHidden = document.getElementById(tab.getAttribute("aria-controls")).hidden;
+  if (wasHidden) closeMenu();
   for (const candidate of tabs) {
     const selected = candidate === tab;
     candidate.setAttribute("aria-selected", String(selected));
